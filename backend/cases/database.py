@@ -114,7 +114,8 @@ def getTicket(ticketId):
 def listTickets(limit):
     with connectDb() as connection:
         return connection.execute(
-            """SELECT tk.id, tk.status, tk.current_department AS "currentDepartment",
+            """SELECT tk.id, tk.transaction_id AS "transactionId", tk.status,
+                      tk.current_department AS "currentDepartment",
                       tk.current_assignee_id AS "currentAssigneeId", tk.resolution,
                       tk.created_at AS "createdAt", t.amount, t.currency,
                       c.full_name AS "clientName", co.name AS "companyName"

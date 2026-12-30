@@ -10,7 +10,7 @@ const departmentNames = {
   COMPLIANCE: 'Compliance',
 };
 
-export default function TicketsPage({ tickets, actor, busy, runAction }) {
+export default function TicketsPage({ tickets, actor, busy, runAction, openTransaction }) {
   const [selected, setSelected] = useState(null);
   const [question, setQuestion] = useState('¿Reconoce el cliente este pedido?');
   const [answer, setAnswer] = useState('El cliente no reconoce el pedido.');
@@ -48,7 +48,7 @@ export default function TicketsPage({ tickets, actor, busy, runAction }) {
         {tickets.length === 0 && <p className="emptyState">Todavía no hay alertas FRAUD.</p>}
         <div className="ticketList">{tickets.map(function renderTicket(ticket) {
           return <button key={ticket.id} className={selected?.id === ticket.id ? 'ticketRow selected' : 'ticketRow'} onClick={function chooseTicket() { selectTicket(ticket.id); }}>
-            <div><strong>Ticket #{ticket.id}</strong><small>{ticket.companyName} · {ticket.clientName}</small></div>
+            <div><strong>Ticket #{ticket.id}</strong><small>Transacción #{ticket.transactionId} · {ticket.companyName} · {ticket.clientName}</small></div>
             <div><StatusBadge value={ticket.status} variant={ticket.status === 'RESOLVED' ? 'safe' : 'pending'} /><small>{departmentNames[ticket.currentDepartment]}</small></div>
             <strong>{formatMoney(ticket.amount)}</strong>
           </button>;
@@ -63,6 +63,8 @@ export default function TicketsPage({ tickets, actor, busy, runAction }) {
             <h3>{selected.companyName}</h3>
             <p className="muted">{selected.clientName} · {formatDate(selected.createdAt)}</p>
             <div className="detailAmount">{formatMoney(selected.amount)}</div>
+            <div className="resultMeta"><span>Transacción vinculada</span><strong>#{selected.transactionId}</strong></div>
+            <button className="secondaryButton" onClick={function viewTransaction() { openTransaction(selected.transactionId); }}>Ver transacción #{selected.transactionId}</button>
             <div className="resultMeta"><span>Responsable actual</span><strong>{departmentNames[selected.currentDepartment]}</strong></div>
             <div className="resultMeta"><span>Decisión</span><strong>{selected.resolution || 'Pendiente'}</strong></div>
             <h4>Por qué se señaló</h4>

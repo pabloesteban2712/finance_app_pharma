@@ -99,6 +99,9 @@ def testFullFraudFlowWithPostgres(monkeypatch):
         assert fraud["ticketId"] is not None
 
         ticketId = fraud["ticketId"]
+        listedTicket = next(ticket for ticket in casesClient.get("/tickets").json() if ticket["id"] == ticketId)
+        assert listedTicket["transactionId"] == fraud["id"]
+        assert casesClient.get(f"/tickets/{ticketId}").json()["transactionId"] == fraud["id"]
         assert casesClient.get(f"/tickets/{ticketId}", headers=readerHeaders).status_code == 200
         assert screeningClient.post(f"/transactions/{fraud['id']}/sync-ticket", headers=readerHeaders).status_code == 403
         assert screeningClient.post(f"/transactions/{fraud['id']}/sync-ticket", headers=reviewerHeaders).status_code == 403

@@ -1,11 +1,22 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { formatDate, formatMoney, statusLabel } from '../format.js';
 import SignalList from '../components/SignalList.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 
-export default function TransactionsPage({ transactions, actor, busy, runAction, openTickets }) {
+export default function TransactionsPage({ transactions, focusedTransactionId, actor, busy, runAction, openTickets }) {
   const [selected, setSelected] = useState(null);
+
+  useEffect(function openFocusedTransaction() {
+    if (!focusedTransactionId) return;
+    let active = true;
+    api.transaction(focusedTransactionId).then(function showTransaction(order) {
+      if (active) setSelected(order);
+    }).catch(function clearTransaction() {
+      if (active) setSelected(null);
+    });
+    return function cancelSelection() { active = false; };
+  }, [focusedTransactionId]);
 
   async function selectTransaction(id) {
     try {

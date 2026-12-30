@@ -18,6 +18,7 @@ export default function App() {
   const [actors, setActors] = useState([]);
   const [actorId, setActorId] = useState(null);
   const [transactions, setTransactions] = useState([]);
+  const [focusedTransactionId, setFocusedTransactionId] = useState(null);
   const [tickets, setTickets] = useState([]);
   const [dashboard, setDashboard] = useState(null);
   const [error, setError] = useState('');
@@ -106,15 +107,15 @@ export default function App() {
 
         <nav className="tabs" aria-label="Secciones">
           {visibleTabs.map(function renderTab([id, label]) {
-            return <button key={id} className={activeTab === id ? 'active' : ''} onClick={function selectTab() { setActiveTab(id); }}>{label}</button>;
+            return <button key={id} className={activeTab === id ? 'active' : ''} onClick={function selectTab() { setFocusedTransactionId(null); setActiveTab(id); }}>{label}</button>;
           })}
         </nav>
 
         {error && <div className="alert error" role="alert">{error}</div>}
         {!catalog && !error && <div className="panel">Cargando datos de demostración…</div>}
-        {catalog && (actor?.role === 'CLIENT' || actor?.role === 'ADMIN') && activeTab === 'order' && <OrderPage catalog={catalog} actor={actor} busy={busy} runAction={runAction} openTransactions={function openTransactions() { setActiveTab('transactions'); }} />}
-        {catalog && activeTab === 'transactions' && <TransactionsPage transactions={transactions} actor={actor} busy={busy} runAction={runAction} openTickets={function openTickets() { setActiveTab('tickets'); }} />}
-        {catalog && activeTab === 'tickets' && <TicketsPage tickets={tickets} actor={actor} busy={busy} runAction={runAction} />}
+        {catalog && (actor?.role === 'CLIENT' || actor?.role === 'ADMIN') && activeTab === 'order' && <OrderPage catalog={catalog} actor={actor} busy={busy} runAction={runAction} openTransactions={function openTransactions() { setFocusedTransactionId(null); setActiveTab('transactions'); }} />}
+        {catalog && activeTab === 'transactions' && <TransactionsPage transactions={transactions} focusedTransactionId={focusedTransactionId} actor={actor} busy={busy} runAction={runAction} openTickets={function openTickets() { setActiveTab('tickets'); }} />}
+        {catalog && activeTab === 'tickets' && <TicketsPage tickets={tickets} actor={actor} busy={busy} runAction={runAction} openTransaction={function openTransaction(id) { setFocusedTransactionId(id); setActiveTab('transactions'); }} />}
         {catalog && activeTab === 'dashboard' && <DashboardPage dashboard={dashboard} />}
       </main>
     </div>
