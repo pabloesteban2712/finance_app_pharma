@@ -1,2 +1,12 @@
+[project]
+name = "insud-fraud-case"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi==0.170.5",
+  "psycopg[binary]==3.3.11",
+  "httpx==0.29.0",
+]
+
 [tool.vercel]
 entrypoint = "main:app"
