@@ -144,6 +144,11 @@ def getDashboard():
             """SELECT count(*) FILTER (WHERE status <> 'RESOLVED') AS "openTickets",
                       count(*) FILTER (WHERE resolution = 'CONFIRMED_FRAUD') AS "confirmedFraud",
                       count(*) FILTER (WHERE resolution = 'FALSE_ALARM') AS "falseAlarms",
+                      count(*) FILTER (WHERE status = 'RESOLVED') AS "resolvedTickets",
+                      count(*) FILTER (WHERE status = 'RESOLVED'
+                        AND resolved_at <= created_at + interval '24 hours') AS "resolvedWithin24Hours",
+                      round(max(extract(epoch FROM now() - created_at) / 3600)
+                        FILTER (WHERE status <> 'RESOLVED')::numeric, 2) AS "oldestOpenHours",
                       round(avg(extract(epoch FROM resolved_at - created_at) / 3600)
                         FILTER (WHERE resolved_at IS NOT NULL)::numeric, 2) AS "averageResolutionHours"
                FROM tickets"""
@@ -212,6 +217,7 @@ def getDashboard():
         ).fetchall()
     flaggedCount = totals["flaggedCount"] or 0
     resolvedCount = (ticketTotals["confirmedFraud"] or 0) + (ticketTotals["falseAlarms"] or 0)
+    resolvedTickets = ticketTotals["resolvedTickets"] or 0
     return {
         **totals,
         **ticketTotals,
@@ -219,6 +225,8 @@ def getDashboard():
         if totals["evaluatedCount"] else 0,
         "falseAlarmShare": round((ticketTotals["falseAlarms"] or 0) / resolvedCount * 100, 2)
         if resolvedCount else 0,
+        "resolutionWithin24Share": round((ticketTotals["resolvedWithin24Hours"] or 0) / resolvedTickets * 100, 2)
+        if resolvedTickets else 0,
         "byDepartment": byDepartment,
         "byDay": byDay,
         "byCountry": byCountry,

@@ -199,12 +199,23 @@ def loadHistoricalContext(connection, order):
         (order["clientId"], order["occurredAt"]),
     ).fetchall()
     amounts = [row["amount"] for row in history]
+    companyHistory = connection.execute(
+        """SELECT t.amount, t.country_code AS "countryCode"
+           FROM transactions t JOIN clients c ON c.id = t.client_id
+           WHERE c.company_id = %s AND t.source = 'HISTORICAL'
+             AND t.occurred_at < %s""",
+        (order["companyId"], order["occurredAt"]),
+    ).fetchall()
+    companyAmounts = [row["amount"] for row in companyHistory]
     return {
         "historyCount": len(history),
         "medianAmount": median(amounts) if amounts else Decimal("0.00"),
         "countries": sorted({row["countryCode"] for row in history}),
         "devices": sorted({row["deviceId"] for row in history if row["deviceId"]}),
         "categories": sorted({row["category"] for row in categories}),
+        "companyHistoryCount": len(companyHistory),
+        "companyMedianAmount": median(companyAmounts) if companyAmounts else Decimal("0.00"),
+        "companyCountries": sorted({row["countryCode"] for row in companyHistory}),
     }
 
 

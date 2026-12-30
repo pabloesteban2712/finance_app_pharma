@@ -19,20 +19,30 @@ def describeSignal(signal):
     return detail
 
 
-def mockDecision(signals):
+def mockDecision(order, signals, context=None):
     codes = {signal["code"] for signal in signals}
     fraudCodes = {
-        "NEW_COUNTRY", "UNUSUAL_AMOUNT", "ORDER_BURST",
+        "NEW_COUNTRY", "UNUSUAL_AMOUNT", "UNUSUAL_COMPANY_AMOUNT", "ORDER_BURST",
         "RECENT_CLIENT_HIGH_VALUE", "INDUSTRY_MISMATCH",
     }
     decision = "FRAUD" if codes & fraudCodes else "NO_FRAUD"
     details = [describeSignal(signal) for signal in signals]
-    prefix = "Se recomienda revisión humana. " if decision == "FRAUD" else "No se recomienda abrir un ticket. "
-    explanation = prefix + " ".join(details)
+    if details:
+        prefix = "Se recomienda revisión humana. " if decision == "FRAUD" else "No se recomienda abrir un ticket. "
+        explanation = prefix + " ".join(details) + " La decisión se basa en los indicios observados y debe confirmarse con una revisión humana."
+    else:
+        context = context or {}
+        explanation = (
+            f"No se recomienda abrir un ticket. El pedido de {order.get('amount')} {order.get('currency', 'EUR')} "
+            f"se ha comparado con {context.get('historyCount', 0)} pedidos históricos del cliente y "
+            f"{context.get('companyHistoryCount', 0)} de su empresa. No aparecen desviaciones en país, dispositivo, "
+            "importe, frecuencia o categorías que justifiquen retenerlo. La clasificación no garantiza legitimidad: "
+            "si cambia el contexto o aparece nueva información, debe reevaluarse."
+        )
     return {"decision": decision, "explanation": explanation, "evidenceCodes": sorted(codes), "modelName": "demo-mock"}
 
 
-def buildGatewayPayload(order, signals, modelName):
+def buildGatewayPayload(order, signals, modelName, context=None):
     compactOrder = {
         "amount": str(order["amount"]),
         "currency": "EUR",
@@ -40,7 +50,17 @@ def buildGatewayPayload(order, signals, modelName):
         "paymentMethod": order["paymentMethod"],
         "countryCode": order["countryCode"],
         "categories": order["categories"],
+        "clientName": order.get("clientName"),
+        "companyName": order.get("companyName"),
     }
+    compactContext = {
+        key: context.get(key)
+        for key in (
+            "historyCount", "medianAmount", "countries", "devices", "categories",
+            "companyHistoryCount", "companyMedianAmount", "companyCountries",
+            "industryCategories", "recentCount", "clientAgeDays",
+        )
+    } if context else {}
     systemMessage = (
         "Eres un agente de cribado de fraude de pedidos B2B. Responde solo JSON con "
         "decision (FRAUD o NO_FRAUD), explanation (español, precisa y verificable), "
@@ -90,7 +110,7 @@ def buildGatewayPayload(order, signals, modelName):
         },
         "messages": [
             {"role": "system", "content": systemMessage},
-            {"role": "user", "content": json.dumps({"order": compactOrder, "signals": signals}, ensure_ascii=False)},
+            {"role": "user", "content": json.dumps({"order": compactOrder, "context": compactContext, "signals": signals}, ensure_ascii=False, default=str)},
         ],
     }
 
@@ -124,9 +144,10 @@ def validateGatewayDecision(result, signals, modelName):
         raise GatewayError("El proveedor no devolvió una explicación")
     if (
         not isinstance(evidenceCodes, list)
-        or not evidenceCodes
         or not all(isinstance(code, str) for code in evidenceCodes)
         or not set(evidenceCodes) <= validCodes
+        or (validCodes and not evidenceCodes)
+        or (not validCodes and evidenceCodes)
     ):
         raise GatewayError("El proveedor citó señales inexistentes")
 
@@ -138,15 +159,15 @@ def validateGatewayDecision(result, signals, modelName):
     }
 
 
-def evaluateWithLlm(order, signals):
+def evaluateWithLlm(order, signals, context=None):
     if os.environ.get("DEMO_LLM_MODE") == "mock":
-        return mockDecision(signals)
+        return mockDecision(order, signals, context)
 
     apiKey = os.environ.get("AI_GATEWAY_API_KEY", "").strip()
     if not apiKey:
         raise GatewayError("Falta AI_GATEWAY_API_KEY")
 
     modelName = os.environ.get("AI_GATEWAY_MODEL", "openai/gpt-4o-mini")
-    payload = buildGatewayPayload(order, signals, modelName)
+    payload = buildGatewayPayload(order, signals, modelName, context)
     result = requestGatewayDecision(payload, apiKey)
     return validateGatewayDecision(result, signals, modelName)

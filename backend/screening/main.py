@@ -9,7 +9,7 @@ from psycopg.errors import UniqueViolation
 
 from backend.screening import database
 from backend.screening.gateway import GatewayError, evaluateWithLlm
-from backend.screening.logic import buildSignals, normalExplanation
+from backend.screening.logic import buildSignals
 from backend.screening.models import NewOrder
 
 
@@ -62,15 +62,9 @@ def requireLiveOrder(transactionId):
     return order
 
 
-def completeRuleEvaluation(transactionId, context):
-    database.completeEvaluation(
-        transactionId, "NO_FRAUD", "RULES", [], normalExplanation(context), None
-    )
-
-
-def completeLlmEvaluation(transactionId, order, signals):
+def completeLlmEvaluation(transactionId, order, signals, context):
     try:
-        result = evaluateWithLlm(order, signals)
+        result = evaluateWithLlm(order, signals, context)
     except GatewayError as error:
         database.markEvaluationRetry(transactionId, signals, str(error))
         return
@@ -91,10 +85,7 @@ def screenOrder(transactionId):
 
     context = database.getContext(order)
     signals = buildSignals(order, context)
-    if signals:
-        completeLlmEvaluation(transactionId, order, signals)
-    else:
-        completeRuleEvaluation(transactionId, context)
+    completeLlmEvaluation(transactionId, order, signals, context)
     return database.getOrder(transactionId)
 
 

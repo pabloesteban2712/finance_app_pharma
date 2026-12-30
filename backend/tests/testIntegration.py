@@ -76,8 +76,9 @@ def testFullFraudFlowWithPostgres(monkeypatch):
         normalResponse = screeningClient.post("/transactions", json=normalOrder, headers=clientHeaders)
         assert normalResponse.status_code == 201
         assert normalResponse.json()["decision"] == "NO_FRAUD"
-        assert normalResponse.json()["decisionSource"] == "RULES"
-        assert normalResponse.json()["ruleVersion"] == "rules-v1"
+        assert normalResponse.json()["decisionSource"] == "LLM"
+        assert normalResponse.json()["modelName"] == "demo-mock"
+        assert normalResponse.json()["promptVersion"] == "screen-v3"
         assert normalResponse.json()["ticketId"] is None
         repeatedNormal = screeningClient.post("/transactions", json=normalOrder, headers=adminHeaders)
         assert repeatedNormal.json()["id"] == normalResponse.json()["id"]
@@ -169,7 +170,7 @@ def testFullFraudFlowWithPostgres(monkeypatch):
         assert adminResolution.status_code == 200
         assert {event["actorName"] for event in adminResolution.json()["events"] if event["actorId"]} == {"Administrador"}
         assert screeningClient.get(f"/transactions/{retried['id']}").json()["orderStatus"] == "RELEASED"
-        def dismissSignals(order, signals):
+        def dismissSignals(order, signals, context=None):
             assert signals
             return {
                 "decision": "NO_FRAUD", "explanation": "Los indicios no justifican una alerta.",

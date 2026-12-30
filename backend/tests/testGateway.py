@@ -60,3 +60,15 @@ def testGatewayRejectsInventedEvidence(monkeypatch):
     monkeypatch.setattr(httpx, "post", fakePost)
     with pytest.raises(GatewayError, match="señales inexistentes"):
         evaluateWithLlm(sampleOrder(), [{"code": "NEW_COUNTRY"}])
+
+
+def testGatewayAllowsNoEvidenceWhenNoSignals(monkeypatch):
+    monkeypatch.setenv("DEMO_LLM_MODE", "live")
+    monkeypatch.setenv("AI_GATEWAY_API_KEY", "test-only-key")
+
+    def fakePost(url, headers, json, timeout):
+        content = {"decision": "NO_FRAUD", "explanation": "No hay desviaciones.", "evidenceCodes": []}
+        return httpx.Response(200, json={"choices": [{"message": {"content": jsonModule.dumps(content)}}]}, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(httpx, "post", fakePost)
+    assert evaluateWithLlm(sampleOrder(), [])['evidenceCodes'] == []

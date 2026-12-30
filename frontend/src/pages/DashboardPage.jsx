@@ -45,13 +45,15 @@ export default function DashboardPage({ dashboard }) {
     ['Importe bloqueado', formatMoney(dashboard.blockedAmount)],
     ['Tickets abiertos', dashboard.openTickets],
     ['Falsas alarmas', `${dashboard.falseAlarms} · ${dashboard.falseAlarmShare}%`],
+    ['Resueltos en 24 horas', `${dashboard.resolvedWithin24Hours} · ${dashboard.resolutionWithin24Share}%`],
     ['Tiempo medio de resolución', dashboard.averageResolutionHours == null ? '—' : `${dashboard.averageResolutionHours} h`],
   ];
 
   return <div>
-    <div className="sectionHeading dashboardHeading"><div><p className="eyebrow">VISIÓN GENERAL</p><h2>Indicadores</h2></div><span className="softBadge">Solo pedidos nuevos de la demo</span></div>
+    <div className="sectionHeading dashboardHeading"><div><p className="eyebrow">VISIÓN GENERAL</p><h2>Dashboard</h2><p className="dashboardSummary">Riesgo, actividad y carga operativa de los pedidos nuevos.</p></div><span className="softBadge">Solo pedidos nuevos de la demo</span></div>
     <div className="metricGrid">{metrics.map(function renderMetric([label, value]) { return <div className="metricCard" key={label}><span>{label}</span><strong>{value}</strong></div>; })}</div>
     <div className="dashboardGrid">
+      <section className="panel slaPanel"><div className="panelTitleRow"><h3>Salud operativa</h3><span className="softBadge">SLA 24 h</span></div><div className="slaHighlight"><strong>{dashboard.resolutionWithin24Share}%</strong><span>de los tickets resueltos dentro de 24 horas</span></div><div className="resultMeta"><span>Tickets resueltos</span><strong>{dashboard.resolvedTickets}</strong></div><div className="resultMeta"><span>Más antiguo abierto</span><strong>{dashboard.oldestOpenHours == null ? '—' : `${dashboard.oldestOpenHours} h`}</strong></div></section>
       <section className="panel"><h3>Tickets abiertos por departamento</h3>{dashboard.byDepartment.length === 0 && <p className="muted">No hay tickets abiertos.</p>}{dashboard.byDepartment.map(function renderDepartment(item) { return <div className="resultMeta" key={item.department}><span>{item.department}</span><strong>{item.total}</strong></div>; })}</section>
       <BarChart title="Pedidos por país" rows={dashboard.byCountry} labelKey="countryCode" />
       <BarChart title="Actividad diaria" rows={dashboard.byDay} labelKey="day" />

@@ -13,6 +13,9 @@ def normalContext():
         "industryCategories": ["MEDICAL", "LAB"],
         "recentCount": 0,
         "clientAgeDays": 400,
+        "companyHistoryCount": 13,
+        "companyMedianAmount": Decimal("500.00"),
+        "companyCountries": ["ES"],
     }
 
 
@@ -58,3 +61,9 @@ def testMissingDeviceEscalates():
     order = {**normalOrder(), "deviceId": None}
     codes = [signal["code"] for signal in buildSignals(order, normalContext())]
     assert codes == ["MISSING_DEVICE"]
+
+
+def testCompanyAmountEscalatesAgainstCompanyHistory():
+    order = {**normalOrder(), "amount": Decimal("1600.00")}
+    codes = [signal["code"] for signal in buildSignals(order, normalContext())]
+    assert "UNUSUAL_COMPANY_AMOUNT" in codes

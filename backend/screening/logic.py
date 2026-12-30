@@ -49,6 +49,17 @@ def amountSignal(order, context):
         }
 
 
+def companyAmountSignal(order, context):
+    medianAmount = Decimal(str(context.get("companyMedianAmount", 0)))
+    if context.get("companyHistoryCount", 0) >= 5 and medianAmount > 0 and order["amount"] > medianAmount * 3:
+        return {
+            "code": "UNUSUAL_COMPANY_AMOUNT",
+            "description": "El importe supera tres veces la mediana histórica de la empresa.",
+            "observed": str(order["amount"]),
+            "baseline": str(medianAmount),
+        }
+
+
 def burstSignal(context):
     if context["recentCount"] >= 2:
         return {
@@ -106,7 +117,7 @@ def recentClientSignal(order, context):
 def buildSignals(order, context):
     candidates = (
         historySignal(context), countrySignal(order, context), deviceSignal(order, context),
-        amountSignal(order, context), burstSignal(context), categorySignal(order, context),
+        amountSignal(order, context), companyAmountSignal(order, context), burstSignal(context), categorySignal(order, context),
         industrySignal(order, context), recentClientSignal(order, context),
     )
     return [signal for signal in candidates if signal is not None]
