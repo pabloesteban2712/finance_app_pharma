@@ -1,11 +1,29 @@
 # Nota para Finanzas
 
-La plataforma ayuda a controlar la exposición económica de pedidos potencialmente fraudulentos antes de su expedición. Compara cada pedido con el comportamiento previo del cliente y deriva las operaciones que presentan señales de riesgo a una evaluación adicional. El objetivo es evitar entregas sin cobro y costes de recuperación, manteniendo el menor retraso posible en las ventas legítimas.
+La plataforma controla pedidos con posible fraude antes de enviarlos. Compara cada transacción con el historial del cliente y de su empresa, y pide una evaluación al agente LLM.
 
-Cuando existen señales, la inteligencia artificial valora los datos y clasifica el pedido como alerta de fraude o sin alerta, explicando los motivos. Una alerta no acredita una pérdida ni confirma un fraude: el importe queda retenido mientras un analista comprueba la operación, con ayuda de Atención al Cliente cuando procede. La decisión humana permite liberar el pedido o bloquearlo, dejando constancia del responsable y la fecha.
+Una alerta no confirma fraude. El pedido queda retenido hasta que una persona decide.
 
-Para Finanzas es importante distinguir tres magnitudes. El importe retenido representa pedidos pendientes de decisión, no dinero inmovilizado en una cuenta. El importe bloqueado representa el valor de pedidos rechazados tras confirmar fraude; no equivale automáticamente a una pérdida evitada ni a un ahorro. El importe liberado corresponde a pedidos autorizados para continuar, pero no demuestra que estén cobrados ni que su ingreso deba reconocerse contablemente. Esas comprobaciones requieren datos de facturación, entrega y cobro que esta aplicación no integra.
+## Qué significa cada importe
 
-El seguimiento debe combinar el volumen e importe de pedidos señalados, los casos pendientes, el tiempo de resolución y la proporción de falsas alarmas. Muchas falsas alarmas pueden retrasar ventas legítimas, aumentar la carga de revisión y perjudicar la relación comercial. Una cola creciente de pedidos retenidos debe priorizarse considerando su importe y antigüedad. Los desgloses por cliente, empresa, país y producto ayudan a localizar concentraciones de exposición; no deben interpretarse por sí solos como prueba de fraude.
+- **Retenido:** pendiente de decisión. Ejemplo: hay 2 pedidos de 300 € y 1 de 1.500 €; el dashboard muestra 1.500 € retenidos mientras se revisan.
+- **Bloqueado:** pedido rechazado tras confirmar fraude. Si se confirma el pedido de 1.500 €, pasa a bloqueado.
+- **Liberado:** pedido autorizado para continuar. Si el analista determina que el pedido es legítimo, esos 1.500 € pasan a liberados.
 
-El control también tiene límites: una operación fraudulenta puede parecer habitual y no activar señales, y la inteligencia artificial puede equivocarse. Si la evaluación falla, el pedido queda retenido para reintento. Los datos de esta demostración son sintéticos: permiten comprobar el circuito, pero no estimar pérdidas reales, rentabilidad del control ni precisión frente al fraude. Para medir ese impacto harían falta resultados confirmados, cobros e impagos, recuperaciones, margen de los pedidos y coste de revisión.
+Estas cifras no son cobros, pérdidas ni ahorros contables. Para eso harían falta datos de facturación, entrega, cobro e impago.
+
+## Qué debe vigilar Finanzas
+
+- Volumen e importe de pedidos señalados.
+- Tickets pendientes y antigüedad.
+- Tiempo medio de resolución y porcentaje resuelto en 24 horas.
+- Falsas alarmas.
+- Concentración por empresa, cliente, país o producto.
+
+Por ejemplo, 10.000 € retenidos durante 2 horas no tienen el mismo impacto operativo que 10.000 € retenidos durante 3 días. Muchas falsas alarmas también pueden retrasar ventas legítimas.
+
+## Límites
+
+Un fraude puede parecer normal y no activar señales. El LLM también puede equivocarse. Si el proveedor falla, el pedido queda retenido para reintento.
+
+Los datos de la demo son sintéticos. Sirven para probar el circuito, pero no permiten estimar pérdidas, ahorro o precisión real. Para medir el impacto harían falta fraude confirmado, cobros, impagos, recuperaciones, margen y coste de revisión.
