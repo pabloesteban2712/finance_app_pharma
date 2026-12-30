@@ -4,6 +4,7 @@ from decimal import Decimal
 from statistics import median
 
 import psycopg
+from fastapi import HTTPException
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
@@ -48,7 +49,7 @@ def findExistingOrder(connection, externalId, requestHash):
     if not existing:
         return None
     if existing["requestHash"] != requestHash:
-        raise ValueError("El identificador ya se usó para otro pedido")
+        raise HTTPException(status_code=409, detail="El identificador ya se usó para otro pedido")
     return existing["id"]
 
 
@@ -58,13 +59,13 @@ def requireClientCompany(connection, order):
         (order.clientId,),
     ).fetchone()
     if not client or client["companyId"] != order.companyId:
-        raise ValueError("El cliente no pertenece a la empresa indicada")
+        raise HTTPException(status_code=422, detail="El cliente no pertenece a la empresa indicada")
 
 
 def loadOrderProducts(connection, items):
     requestedIds = [item.productId for item in items]
     if len(set(requestedIds)) != len(requestedIds):
-        raise ValueError("Un producto no puede repetirse en el mismo pedido")
+        raise HTTPException(status_code=422, detail="Un producto no puede repetirse en el mismo pedido")
     products = connection.execute(
         'SELECT id, category, unit_price AS "unitPrice", currency '
         'FROM products WHERE id = ANY(%s) AND is_active = TRUE',
@@ -72,9 +73,9 @@ def loadOrderProducts(connection, items):
     ).fetchall()
     productById = {product["id"]: product for product in products}
     if len(productById) != len(requestedIds):
-        raise ValueError("El pedido contiene productos inexistentes o inactivos")
+        raise HTTPException(status_code=422, detail="El pedido contiene productos inexistentes o inactivos")
     if any(product["currency"] != "EUR" for product in products):
-        raise ValueError("La demo solo admite productos en EUR")
+        raise HTTPException(status_code=422, detail="La demo solo admite productos en EUR")
     return productById
 
 
@@ -84,7 +85,7 @@ def calculateOrderAmount(items, productById):
         Decimal("0.00"),
     )
     if amount <= 0:
-        raise ValueError("El pedido debe tener un importe positivo")
+        raise HTTPException(status_code=422, detail="El pedido debe tener un importe positivo")
     return amount
 
 

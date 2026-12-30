@@ -119,8 +119,6 @@ def createTransaction(order: NewOrder, actorId: int = Header(alias="X-Actor-Id")
     requestHash = hashlib.sha256(requestText.encode("utf-8")).hexdigest()
     try:
         transactionId = database.createOrder(order, requestHash)
-    except ValueError as error:
-        raise HTTPException(status_code=422, detail=str(error)) from error
     except UniqueViolation as error:
         raise HTTPException(status_code=409, detail="Identificador de pedido duplicado") from error
     return screenOrder(transactionId)
