@@ -36,7 +36,7 @@ export default function App() {
       setActorId(function keepActor(previous) {
         const defaultActor = nextActors.find(function isClient(actor) { return actor.role === 'CLIENT'; }) || nextActors[0];
         return nextActors.some(function sameActor(actor) { return actor.id === previous; })
-          ? previous : defaultActor?.id || null;
+          ? previous : defaultActor?.id ?? null;
       });
       setError('');
     } catch (loadError) {
