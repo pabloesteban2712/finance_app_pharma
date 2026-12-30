@@ -44,6 +44,11 @@ def testFullFraudFlowWithPostgres(monkeypatch):
         monkeypatch.setattr(screeningModule, "syncFraudTicket", createLocalTicket)
         screeningClient = TestClient(screeningApp)
         casesClient = TestClient(casesApp)
+        actors = casesClient.get("/actors").json()
+        adminHeaders = {"X-Actor-Id": str(next(actor["id"] for actor in actors if actor["role"] == "ADMIN"))}
+        fraudHeaders = {"X-Actor-Id": str(next(actor["id"] for actor in actors if actor["department"] == "FRAUD" and actor["role"] == "REVIEWER"))}
+        careHeaders = {"X-Actor-Id": str(next(actor["id"] for actor in actors if actor["department"] == "CUSTOMER_CARE"))}
+        readerHeaders = {"X-Actor-Id": str(next(actor["id"] for actor in actors if actor["role"] == "READER"))}
         catalog = screeningClient.get("/catalog").json()
         company = catalog["companies"][0]
         client = next(item for item in catalog["clients"] if item["companyId"] == company["id"])
@@ -58,13 +63,15 @@ def testFullFraudFlowWithPostgres(monkeypatch):
             "deviceId": f"seed-{client['id']}-device-1",
             "items": [{"productId": product["id"], "quantity": 3}],
         }
-        normalResponse = screeningClient.post("/transactions", json=normalOrder)
+        assert screeningClient.post("/transactions", json=normalOrder, headers=readerHeaders).status_code == 403
+        assert screeningClient.post("/transactions", json=normalOrder, headers=fraudHeaders).status_code == 403
+        normalResponse = screeningClient.post("/transactions", json=normalOrder, headers=adminHeaders)
         assert normalResponse.status_code == 201
         assert normalResponse.json()["decision"] == "NO_FRAUD"
         assert normalResponse.json()["decisionSource"] == "RULES"
         assert normalResponse.json()["ruleVersion"] == "rules-v1"
         assert normalResponse.json()["ticketId"] is None
-        repeatedNormal = screeningClient.post("/transactions", json=normalOrder)
+        repeatedNormal = screeningClient.post("/transactions", json=normalOrder, headers=adminHeaders)
         assert repeatedNormal.json()["id"] == normalResponse.json()["id"]
 
         fraudOrder = {
@@ -73,7 +80,7 @@ def testFullFraudFlowWithPostgres(monkeypatch):
             "countryCode": "GB",
             "items": [{"productId": product["id"], "quantity": 94}],
         }
-        fraudResponse = screeningClient.post("/transactions", json=fraudOrder)
+        fraudResponse = screeningClient.post("/transactions", json=fraudOrder, headers=adminHeaders)
         assert fraudResponse.status_code == 201
         fraud = fraudResponse.json()
         assert fraud["decision"] == "FRAUD"
@@ -84,10 +91,11 @@ def testFullFraudFlowWithPostgres(monkeypatch):
         assert fraud["ticketId"] is not None
 
         ticketId = fraud["ticketId"]
-        fraudHeaders = {"X-Actor-Id": "1"}
-        careHeaders = {"X-Actor-Id": "2"}
-        readerHeaders = {"X-Actor-Id": "4"}
+        assert casesClient.get(f"/tickets/{ticketId}", headers=readerHeaders).status_code == 200
+        assert screeningClient.post(f"/transactions/{fraud['id']}/sync-ticket", headers=readerHeaders).status_code == 403
+        assert screeningClient.post(f"/transactions/{fraud['id']}/sync-ticket", headers=fraudHeaders).status_code == 403
         assert casesClient.post(f"/tickets/{ticketId}/claim", headers=readerHeaders).status_code == 403
+        assert casesClient.post(f"/tickets/{ticketId}/claim", headers=careHeaders).status_code == 403
         assert casesClient.post(f"/tickets/{ticketId}/claim", headers=fraudHeaders).status_code == 200
         assert casesClient.post(
             f"/tickets/{ticketId}/refer", headers=fraudHeaders,
@@ -123,18 +131,31 @@ def testFullFraudFlowWithPostgres(monkeypatch):
             "externalId": str(uuid.uuid4()),
             "countryCode": "GB",
         }
-        pending = screeningClient.post("/transactions", json=pendingOrder).json()
+        pending = screeningClient.post("/transactions", json=pendingOrder, headers=adminHeaders).json()
         assert pending["evaluationStatus"] == "PENDING_RETRY"
         assert pending["orderStatus"] == "HELD_FOR_REVIEW"
         assert pending["decision"] is None
         assert pending["ticketId"] is None
+        assert screeningClient.post(f"/transactions/{pending['id']}/retry", headers=readerHeaders).status_code == 403
+        assert screeningClient.post(f"/transactions/{pending['id']}/retry", headers=fraudHeaders).status_code == 403
 
         monkeypatch.setattr(screeningModule, "evaluateWithLlm", workingEvaluator)
-        retried = screeningClient.post(f"/transactions/{pending['id']}/retry").json()
+        retried = screeningClient.post(f"/transactions/{pending['id']}/retry", headers=adminHeaders).json()
         assert retried["decision"] == "FRAUD"
         assert retried["ticketId"] is not None
-        repeatedFraud = screeningClient.post("/transactions", json=pendingOrder).json()
+        repeatedFraud = screeningClient.post("/transactions", json=pendingOrder, headers=adminHeaders).json()
         assert repeatedFraud["ticketId"] == retried["ticketId"]
+        assert casesClient.post(f"/tickets/{retried['ticketId']}/claim", headers=adminHeaders).status_code == 200
+        assert casesClient.post(
+            f"/tickets/{retried['ticketId']}/resolve", headers=careHeaders,
+            json={"resolution": "FALSE_ALARM", "note": "El cliente confirma este pedido."},
+        ).status_code == 403
+        adminResolution = casesClient.post(
+            f"/tickets/{retried['ticketId']}/resolve", headers=adminHeaders,
+            json={"resolution": "FALSE_ALARM", "note": "El cliente confirma este pedido."},
+        )
+        assert adminResolution.status_code == 200
+        assert screeningClient.get(f"/transactions/{retried['id']}").json()["orderStatus"] == "RELEASED"
     finally:
         with psycopg.connect(baseUrl) as connection:
             connection.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schemaName)))

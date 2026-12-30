@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { formatMoney, statusLabel } from '../format.js';
 import SignalList from '../components/SignalList.jsx';
 
-export default function OrderPage({ catalog, busy, runAction, openTransactions }) {
+export default function OrderPage({ catalog, actor, busy, runAction, openTransactions }) {
   const firstCompany = catalog.companies[0];
   const firstClient = catalog.clients.find(function inFirstCompany(client) { return client.companyId === firstCompany?.id; });
   const normalProduct = catalog.products.find(function typicalProduct(product) { return product.category === 'MEDICAL' && Number(product.unitPrice) === 100; }) || catalog.products[0];
@@ -107,7 +107,7 @@ export default function OrderPage({ catalog, busy, runAction, openTransactions }
   async function submitOrder(event) {
     event.preventDefault();
     try {
-      const saved = await runAction(function saveOrder() { return api.createTransaction(buildOrder()); });
+      const saved = await runAction(function saveOrder() { return api.createTransaction(buildOrder(), actor.id); });
       setResult(saved);
     } catch { return; }
   }
@@ -117,7 +117,7 @@ export default function OrderPage({ catalog, busy, runAction, openTransactions }
       const saved = await runAction(async function saveBurst() {
         let lastOrder = null;
         for (let index = 0; index < 3; index += 1) {
-          lastOrder = await api.createTransaction(buildOrder());
+          lastOrder = await api.createTransaction(buildOrder(), actor.id);
         }
         return lastOrder;
       });
@@ -128,7 +128,7 @@ export default function OrderPage({ catalog, busy, runAction, openTransactions }
 
   async function retryEvaluation() {
     try {
-      const updated = await runAction(function runRetry() { return api.retryTransaction(result.id); });
+      const updated = await runAction(function runRetry() { return api.retryTransaction(result.id, actor.id); });
       setResult(updated);
     } catch { return; }
   }

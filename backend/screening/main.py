@@ -4,7 +4,7 @@ import os
 from typing import Literal
 
 import httpx
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from psycopg.errors import UniqueViolation
@@ -37,6 +37,14 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type", "X-Actor-Id"],
 )
+
+
+def requireAdmin(actorId):
+    role = database.getActorRole(actorId)
+    if role is None:
+        raise HTTPException(status_code=401, detail="Usuario de demostración no encontrado")
+    if role != "ADMIN":
+        raise HTTPException(status_code=403, detail="Solo el administrador puede gestionar pedidos y reintentos")
 
 
 def syncFraudTicket(order):
@@ -126,7 +134,8 @@ def getTransaction(transactionId: int):
 
 
 @app.post("/transactions", status_code=201)
-def createTransaction(order: NewOrder):
+def createTransaction(order: NewOrder, actorId: int = Header(alias="X-Actor-Id")):
+    requireAdmin(actorId)
     requestText = json.dumps(order.model_dump(), sort_keys=True, ensure_ascii=False)
     requestHash = hashlib.sha256(requestText.encode("utf-8")).hexdigest()
     try:
@@ -139,7 +148,8 @@ def createTransaction(order: NewOrder):
 
 
 @app.post("/transactions/{transactionId}/retry")
-def retryTransaction(transactionId: int):
+def retryTransaction(transactionId: int, actorId: int = Header(alias="X-Actor-Id")):
+    requireAdmin(actorId)
     order = database.getOrder(transactionId)
     if not order:
         raise HTTPException(status_code=404, detail="Transacción no encontrada")
@@ -149,7 +159,8 @@ def retryTransaction(transactionId: int):
 
 
 @app.post("/transactions/{transactionId}/sync-ticket")
-def retryTicketSync(transactionId: int):
+def retryTicketSync(transactionId: int, actorId: int = Header(alias="X-Actor-Id")):
+    requireAdmin(actorId)
     order = database.getOrder(transactionId)
     if not order:
         raise HTTPException(status_code=404, detail="Transacción no encontrada")

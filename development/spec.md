@@ -143,7 +143,7 @@ El ticket separa `status` (etapa), `current_department` (equipo responsable), `c
 | Confirmar fraude | `IN_REVIEW` | Analista asignado de Fraude o admin | `RESOLVED` | Nota, `CONFIRMED_FRAUD` y pedido `BLOCKED`. |
 | Cerrar falsa alarma | `IN_REVIEW` | Analista asignado de Fraude o admin | `RESOLVED` | Nota, `FALSE_ALARM` y pedido `RELEASED`. |
 
-Un ticket resuelto es de solo lectura y no se puede resolver uno pendiente de respuesta. Si dos personas intentan actuar a la vez, se debe aceptar una transición y rechazar la otra. `READER` solo consulta. `REVIEWER` actúa en su departamento y solo Fraud Operations toma la decisión final de sus tickets. `ADMIN` puede realizar cualquier transición. La interfaz muestra las acciones disponibles, pero el backend impone los permisos. Los actores de la demo se seleccionan desde la interfaz: eso permite probar los roles, aunque no constituye autenticación real.
+Un ticket resuelto es de solo lectura y no se puede resolver uno pendiente de respuesta. Si dos personas intentan actuar a la vez, se debe aceptar una transición y rechazar la otra. `READER` solo consulta. `REVIEWER` actúa en tickets de su departamento y solo Fraud Operations toma la decisión final de sus tickets. `ADMIN` puede realizar cualquier transición y es el único perfil que crea pedidos, reintenta evaluaciones o sincroniza tickets pendientes. La interfaz muestra las acciones disponibles, pero ambos backend imponen los permisos para las escrituras. Los actores de la demo se seleccionan desde la interfaz: eso permite probar los roles, aunque no constituye autenticación real.
 
 ## Datos sintéticos y escenarios de prueba
 

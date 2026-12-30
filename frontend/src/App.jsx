@@ -34,8 +34,9 @@ export default function App() {
       setTickets(nextTickets);
       setDashboard(nextDashboard);
       setActorId(function keepActor(previous) {
+        const defaultActor = nextActors.find(function isAdmin(actor) { return actor.role === 'ADMIN'; }) || nextActors[0];
         return previous && nextActors.some(function sameActor(actor) { return actor.id === previous; })
-          ? previous : nextActors[0]?.id || null;
+          ? previous : defaultActor?.id || null;
       });
       setError('');
     } catch (loadError) {
@@ -63,6 +64,17 @@ export default function App() {
   }
 
   const actor = actors.find(function selectedActor(item) { return item.id === actorId; });
+  const visibleTabs = actor?.role === 'ADMIN'
+    ? tabs : tabs.filter(function skipOrder([id]) { return id !== 'order'; });
+
+  function changeActor(event) {
+    const nextActorId = Number(event.target.value);
+    const nextActor = actors.find(function selectedActor(item) { return item.id === nextActorId; });
+    setActorId(nextActorId);
+    if (activeTab === 'order' && nextActor?.role !== 'ADMIN') {
+      setActiveTab(nextActor?.role === 'READER' ? 'dashboard' : 'tickets');
+    }
+  }
 
   return (
     <div className="appShell">
@@ -73,7 +85,7 @@ export default function App() {
         </div>
         <div className="actorPicker">
           <label htmlFor="actor">Perfil de demostración</label>
-          <select id="actor" value={actorId || ''} onChange={function changeActor(event) { setActorId(Number(event.target.value)); }}>
+          <select id="actor" value={actorId || ''} onChange={changeActor}>
             {actors.map(function renderActor(item) {
               return <option key={item.id} value={item.id}>{item.displayName} · {item.role}</option>;
             })}
@@ -89,15 +101,15 @@ export default function App() {
         </div>
 
         <nav className="tabs" aria-label="Secciones">
-          {tabs.map(function renderTab([id, label]) {
+          {visibleTabs.map(function renderTab([id, label]) {
             return <button key={id} className={activeTab === id ? 'active' : ''} onClick={function selectTab() { setActiveTab(id); }}>{label}</button>;
           })}
         </nav>
 
         {error && <div className="alert error" role="alert">{error}</div>}
         {!catalog && !error && <div className="panel">Cargando datos de demostración…</div>}
-        {catalog && activeTab === 'order' && <OrderPage catalog={catalog} busy={busy} runAction={runAction} openTransactions={function openTransactions() { setActiveTab('transactions'); }} />}
-        {catalog && activeTab === 'transactions' && <TransactionsPage transactions={transactions} busy={busy} runAction={runAction} openTickets={function openTickets() { setActiveTab('tickets'); }} />}
+        {catalog && actor?.role === 'ADMIN' && activeTab === 'order' && <OrderPage catalog={catalog} actor={actor} busy={busy} runAction={runAction} openTransactions={function openTransactions() { setActiveTab('transactions'); }} />}
+        {catalog && activeTab === 'transactions' && <TransactionsPage transactions={transactions} actor={actor} busy={busy} runAction={runAction} openTickets={function openTickets() { setActiveTab('tickets'); }} />}
         {catalog && activeTab === 'tickets' && <TicketsPage tickets={tickets} actor={actor} busy={busy} runAction={runAction} />}
         {catalog && activeTab === 'dashboard' && <DashboardPage dashboard={dashboard} />}
       </main>

@@ -13,6 +13,15 @@ def connectDb():
     return psycopg.connect(dbUrl, row_factory=dict_row)
 
 
+def getActorRole(actorId):
+    with connectDb() as connection:
+        actor = connection.execute(
+            "SELECT role FROM internal_users WHERE id = %s AND is_active = TRUE",
+            (actorId,),
+        ).fetchone()
+    return actor["role"] if actor else None
+
+
 def getCatalog():
     with connectDb() as connection:
         companies = connection.execute(

@@ -4,7 +4,7 @@ import { formatDate, formatMoney, statusLabel } from '../format.js';
 import SignalList from '../components/SignalList.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 
-export default function TransactionsPage({ transactions, busy, runAction, openTickets }) {
+export default function TransactionsPage({ transactions, actor, busy, runAction, openTickets }) {
   const [selected, setSelected] = useState(null);
 
   async function selectTransaction(id) {
@@ -14,10 +14,12 @@ export default function TransactionsPage({ transactions, busy, runAction, openTi
   }
 
   async function retrySelected(action) {
-    if (!selected) return;
+    if (!selected || actor?.role !== 'ADMIN') return;
     try {
       const updated = await runAction(function retryAction() {
-        return action === 'evaluation' ? api.retryTransaction(selected.id) : api.syncTicket(selected.id);
+        return action === 'evaluation'
+          ? api.retryTransaction(selected.id, actor.id)
+          : api.syncTicket(selected.id, actor.id);
       });
       setSelected(updated);
     } catch { return; }
@@ -27,7 +29,7 @@ export default function TransactionsPage({ transactions, busy, runAction, openTi
     <div className="twoColumns wideLeft transactionsPage">
       <section className="panel">
         <div className="sectionHeading"><div><p className="eyebrow">PEDIDOS NUEVOS</p><h2>Transacciones</h2></div><span className="softBadge">{transactions.length} recientes</span></div>
-        {transactions.length === 0 && <p className="emptyState">Todavía no hay pedidos nuevos. Crea uno desde la primera pestaña.</p>}
+        {transactions.length === 0 && <p className="emptyState">Todavía no hay pedidos nuevos. {actor?.role === 'ADMIN' ? 'Crea uno desde Nuevo pedido.' : 'Un administrador puede crear el primero.'}</p>}
         <div className="tableWrap"><table><thead><tr><th>Pedido</th><th>Empresa / cliente</th><th>Importe</th><th>Evaluación</th><th>Fecha</th></tr></thead><tbody>
           {transactions.map(function renderTransaction(order) {
             return <tr key={order.id} className={selected?.id === order.id ? 'selectedRow' : ''} onClick={function selectRow() { selectTransaction(order.id); }}>
@@ -52,8 +54,8 @@ export default function TransactionsPage({ transactions, busy, runAction, openTi
             <p className="explanation">{selected.explanation || selected.errorMessage || 'Sin evaluación todavía.'}</p>
             <SignalList signals={selected.signals} />
             {selected.evidenceCodes?.length > 0 && <p className="muted">Señales citadas: {selected.evidenceCodes.join(', ')}</p>}
-            {selected.evaluationStatus === 'PENDING_RETRY' && <button className="secondaryButton" disabled={busy} onClick={function retryEvaluation() { retrySelected('evaluation'); }}>Reintentar evaluación</button>}
-            {selected.decision === 'FRAUD' && !selected.ticketId && <button className="secondaryButton" disabled={busy} onClick={function syncTicket() { retrySelected('ticket'); }}>Crear ticket pendiente</button>}
+            {actor?.role === 'ADMIN' && selected.evaluationStatus === 'PENDING_RETRY' && <button className="secondaryButton" disabled={busy} onClick={function retryEvaluation() { retrySelected('evaluation'); }}>Reintentar evaluación</button>}
+            {actor?.role === 'ADMIN' && selected.decision === 'FRAUD' && !selected.ticketId && <button className="secondaryButton" disabled={busy} onClick={function syncTicket() { retrySelected('ticket'); }}>Crear ticket pendiente</button>}
             {selected.ticketId && <button className="secondaryButton" onClick={openTickets}>Abrir cola de tickets</button>}
           </>}
         </div>
