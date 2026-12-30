@@ -153,7 +153,8 @@ export default function App() {
 
         <nav className="tabs" aria-label="Secciones">
           {visibleTabs.map(function renderTab([id, label]) {
-            return <button key={id} className={activeTab === id ? 'active' : ''} onClick={function selectTab() { setFocusedTransactionId(null); setActiveTab(id); }}>{label}</button>;
+            const tabLabel = id === 'tickets' && actor.role !== 'READER' ? 'Gestionar ticket' : label;
+            return <button key={id} className={activeTab === id ? 'active' : ''} onClick={function selectTab() { setFocusedTransactionId(null); setActiveTab(id); }}>{tabLabel}</button>;
           })}
         </nav>
 

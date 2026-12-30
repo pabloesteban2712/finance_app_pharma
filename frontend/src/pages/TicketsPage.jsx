@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { api } from '../api.js';
 import { formatDate, formatMoney, statusLabel } from '../format.js';
-import SignalList from '../components/SignalList.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 
 const departmentNames = {
@@ -69,8 +68,6 @@ export default function TicketsPage({ tickets, actor, busy, runAction, openTrans
             <div className="resultMeta"><span>Decisión</span><strong>{selected.resolution || 'Pendiente'}</strong></div>
             <h4>Por qué se señaló</h4>
             <p className="explanation">{selected.explanation}</p>
-            <SignalList signals={selected.signals} />
-            <p className="muted">Señales citadas: {selected.evidenceCodes?.join(', ') || '—'} · Versión: {selected.promptVersion || selected.ruleVersion}</p>
 
             {selected.requests.length > 0 && <><h4>Consultas</h4>{selected.requests.map(function renderRequest(item) {
               return <div className="requestBox" key={item.id}><strong>{departmentNames[item.toDepartment]}</strong><p>{item.question}</p><small>{item.answer || 'Pendiente de respuesta'}</small></div>;

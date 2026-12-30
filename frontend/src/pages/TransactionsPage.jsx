@@ -61,10 +61,8 @@ export default function TransactionsPage({ transactions, focusedTransactionId, a
             <div className="resultMeta"><span>Pedido</span><strong>{statusLabel(selected.orderStatus)}</strong></div>
             <div className="resultMeta"><span>Evaluación</span><strong>{selected.decision || statusLabel(selected.evaluationStatus)}</strong></div>
             <div className="resultMeta"><span>Fuente</span><strong>{selected.modelName === 'demo-mock' ? 'LLM simulado' : selected.decisionSource || '—'}</strong></div>
-            <div className="resultMeta"><span>Versión</span><strong>{selected.promptVersion || selected.ruleVersion || '—'}</strong></div>
             <p className="explanation">{selected.explanation || selected.errorMessage || 'Sin evaluación todavía.'}</p>
             <SignalList signals={selected.signals} />
-            {selected.evidenceCodes?.length > 0 && <p className="muted">Señales citadas: {selected.evidenceCodes.join(', ')}</p>}
             {actor?.role === 'ADMIN' && selected.evaluationStatus === 'PENDING_RETRY' && <button className="secondaryButton" disabled={busy} onClick={function retryEvaluation() { retrySelected('evaluation'); }}>Reintentar evaluación</button>}
             {actor?.role === 'ADMIN' && selected.decision === 'FRAUD' && !selected.ticketId && <button className="secondaryButton" disabled={busy} onClick={function syncTicket() { retrySelected('ticket'); }}>Crear ticket pendiente</button>}
             {selected.ticketId && <button className="secondaryButton" onClick={openTickets}>Abrir cola de tickets</button>}

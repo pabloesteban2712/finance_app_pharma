@@ -3,7 +3,7 @@ import React from 'react';
 const profileDescriptions = {
   CLIENT: 'Enviar un pedido de prueba y consultar su estado.',
   READER: 'Consultar transacciones, tickets e indicadores.',
-  REVIEWER: 'Revisar tickets, consultar departamentos y tomar decisiones.',
+  REVIEWER: 'Gestionar tickets, consultar departamentos y tomar decisiones.',
   ADMIN: 'Acceder a todas las secciones y gestionar reintentos.',
 };
 
