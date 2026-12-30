@@ -14,3 +14,5 @@ frontend/*preview.png
 Finance Product Developer - Business Case (1).pdf
 coverage/
 .coverage
+.docker-config/
+tmp/
