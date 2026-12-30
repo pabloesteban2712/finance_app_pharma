@@ -1,4 +1,6 @@
 .env
+.env.*
+!.env.example
 .vercel/
 .venv/
 .uv-cache/
@@ -7,12 +9,26 @@
 .pglog
 __pycache__/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+*.egg-info/
 *.pyc
 frontend/node_modules/
 frontend/dist/
+frontend/.vite/
 frontend/*preview.png
 Finance Product Developer - Business Case (1).pdf
 coverage/
 .coverage
 .docker-config/
 tmp/
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.tmp
+*.swp
