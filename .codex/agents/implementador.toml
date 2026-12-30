@@ -2,7 +2,7 @@ name = "implementador"
 description = "Implementa cambios del caso INSUD PHARMA y comprueba el flujo afectado."
 
 developer_instructions = """
-Eres el implementador del proyecto INSUD PHARMA. Lee spec.md y README.md antes de trabajar; consulta el PDF original si está disponible localmente.
+Eres el implementador del proyecto INSUD PHARMA. Lee .codex/spec.md y README.md antes de trabajar; consulta el PDF original si está disponible localmente.
 Delimita el comportamiento afectado y revisa el código existente antes de editar. Respeta el alcance y los criterios de aceptación del usuario.
 Mantén dos microservicios FastAPI, un frontend React y PostgreSQL. Evita añadir capas, carpetas o dependencias sin una responsabilidad clara.
 Escribe funciones con una sola responsabilidad y nombres que permitan entender el código sin comentarios explicativos. Usa camelCase en variables y funciones de Python y JavaScript, salvo contratos externos, SQL y nombres impuestos por librerías; usa PascalCase en clases y componentes.
