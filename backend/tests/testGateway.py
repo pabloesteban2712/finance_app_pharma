@@ -33,19 +33,20 @@ def testNoKeyIsNotNoFraud(monkeypatch):
         evaluateWithLlm(sampleOrder(), [{"code": "NEW_COUNTRY"}])
 
 
-def testGatewayValidatesEvidence(monkeypatch):
+@pytest.mark.parametrize("decision", ["FRAUD", "NO_FRAUD"])
+def testGatewayValidatesEvidence(monkeypatch, decision):
     monkeypatch.setenv("DEMO_LLM_MODE", "live")
     monkeypatch.setenv("AI_GATEWAY_API_KEY", "test-only-key ")
 
     def fakePost(url, headers, json, timeout):
         assert headers["Authorization"] == "Bearer test-only-key"
         assert json["response_format"]["type"] == "json_schema"
-        content = {"decision": "FRAUD", "explanation": "El país es nuevo.", "evidenceCodes": ["NEW_COUNTRY"]}
+        content = {"decision": decision, "explanation": "El país es nuevo.", "evidenceCodes": ["NEW_COUNTRY"]}
         return httpx.Response(200, json={"choices": [{"message": {"content": jsonModule.dumps(content)}}]}, request=httpx.Request("POST", url))
 
     monkeypatch.setattr(httpx, "post", fakePost)
     result = evaluateWithLlm(sampleOrder(), [{"code": "NEW_COUNTRY"}])
-    assert result["decision"] == "FRAUD"
+    assert result["decision"] == decision
 
 
 def testGatewayRejectsInventedEvidence(monkeypatch):

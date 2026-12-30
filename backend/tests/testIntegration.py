@@ -92,7 +92,7 @@ def testFullFraudFlowWithPostgres(monkeypatch):
         fraud = fraudResponse.json()
         assert fraud["decision"] == "FRAUD"
         assert fraud["decisionSource"] == "LLM"
-        assert fraud["promptVersion"] == "screen-v2"
+        assert fraud["promptVersion"] == "screen-v3"
         assert "NEW_COUNTRY" in fraud["evidenceCodes"]
         assert "UNUSUAL_AMOUNT" not in fraud["evidenceCodes"]
         assert float(fraud["amount"]) == 300
@@ -169,6 +169,23 @@ def testFullFraudFlowWithPostgres(monkeypatch):
         assert adminResolution.status_code == 200
         assert {event["actorName"] for event in adminResolution.json()["events"] if event["actorId"]} == {"Administrador"}
         assert screeningClient.get(f"/transactions/{retried['id']}").json()["orderStatus"] == "RELEASED"
+        def dismissSignals(order, signals):
+            assert signals
+            return {
+                "decision": "NO_FRAUD", "explanation": "Los indicios no justifican una alerta.",
+                "modelName": "test-model", "evidenceCodes": [signal["code"] for signal in signals],
+            }
+
+        monkeypatch.setattr(screeningModule, "evaluateWithLlm", dismissSignals)
+        dismissedResponse = screeningClient.post(
+            "/transactions", headers=clientHeaders,
+            json={**pendingOrder, "externalId": str(uuid.uuid4())},
+        )
+        assert dismissedResponse.status_code == 201
+        dismissed = dismissedResponse.json()
+        assert dismissed["decision"] == "NO_FRAUD"
+        assert dismissed["decisionSource"] == "LLM"
+        assert dismissed["ticketId"] is None
     finally:
         with psycopg.connect(baseUrl) as connection:
             connection.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schemaName)))

@@ -1,25 +1,21 @@
+from fastapi import HTTPException
+
 from backend.cases import database
-
-
-class WorkflowError(Exception):
-    def __init__(self, message, statusCode=409):
-        super().__init__(message)
-        self.statusCode = statusCode
 
 
 def requireActor(connection, actorId):
     actor = database.getActor(connection, actorId)
     if not actor:
-        raise WorkflowError("Usuario de demostración no encontrado", 401)
+        raise HTTPException(status_code=401, detail="Usuario de demostración no encontrado")
     if actor["role"] == "READER":
-        raise WorkflowError("El rol lector no puede modificar tickets", 403)
+        raise HTTPException(status_code=403, detail="El rol lector no puede modificar tickets")
     return actor
 
 
 def requireTicket(connection, ticketId):
     ticket = database.getTicketForUpdate(connection, ticketId)
     if not ticket:
-        raise WorkflowError("Ticket no encontrado", 404)
+        raise HTTPException(status_code=404, detail="Ticket no encontrado")
     return ticket
 
 
@@ -41,9 +37,9 @@ def createTicket(transactionId, evaluationId):
             (evaluationId, transactionId),
         ).fetchone()
         if not evaluation or evaluation["decision"] != "FRAUD" or evaluation["status"] != "COMPLETED":
-            raise WorkflowError("Solo una evaluación FRAUD completada puede abrir ticket", 422)
+            raise HTTPException(status_code=422, detail="Solo una evaluación FRAUD completada puede abrir ticket")
         if evaluation["orderStatus"] != "HELD_FOR_REVIEW":
-            raise WorkflowError("La transacción no está retenida para revisión", 422)
+            raise HTTPException(status_code=422, detail="La transacción no está retenida para revisión")
 
         ticketId = connection.execute(
             """INSERT INTO tickets
@@ -60,9 +56,9 @@ def claimTicket(ticketId, actorId):
         requireActor(connection, actorId)
         ticket = requireTicket(connection, ticketId)
         if ticket["status"] not in ("OPEN", "WAITING_ON_DEPARTMENT"):
-            raise WorkflowError("El ticket no está en una cola disponible")
+            raise HTTPException(status_code=409, detail="El ticket no está en una cola disponible")
         if ticket["currentAssigneeId"]:
-            raise WorkflowError("El ticket ya tiene una persona asignada")
+            raise HTTPException(status_code=409, detail="El ticket ya tiene una persona asignada")
         nextStatus = "IN_REVIEW" if ticket["status"] == "OPEN" else "WAITING_ON_DEPARTMENT"
         fraudOwnerId = actorId if ticket["status"] == "OPEN" else ticket["fraudOwnerId"]
         connection.execute(
@@ -82,11 +78,11 @@ def referTicket(ticketId, actorId, targetDepartment, question):
         actor = requireActor(connection, actorId)
         ticket = requireTicket(connection, ticketId)
         if ticket["status"] != "IN_REVIEW" or ticket["currentDepartment"] != "FRAUD":
-            raise WorkflowError("Solo un ticket en revisión de Fraude puede derivarse")
+            raise HTTPException(status_code=409, detail="Solo un ticket en revisión de Fraude puede derivarse")
         if actor["role"] != "ADMIN" and ticket["currentAssigneeId"] != actorId:
-            raise WorkflowError("Solo el analista asignado puede derivar", 403)
+            raise HTTPException(status_code=403, detail="Solo el analista asignado puede derivar")
         if targetDepartment not in ("CUSTOMER_CARE", "COMPLIANCE"):
-            raise WorkflowError("Departamento de destino no válido", 422)
+            raise HTTPException(status_code=422, detail="Departamento de destino no válido")
 
         connection.execute(
             """INSERT INTO ticket_requests
@@ -110,12 +106,12 @@ def referTicket(ticketId, actorId, targetDepartment, question):
 def requireRespondableTicket(connection, ticketId, actorId, actor):
     ticket = requireTicket(connection, ticketId)
     if ticket["status"] != "WAITING_ON_DEPARTMENT":
-        raise WorkflowError("El ticket no espera una respuesta")
+        raise HTTPException(status_code=409, detail="El ticket no espera una respuesta")
     if actor["role"] != "ADMIN" and ticket["currentAssigneeId"] != actorId:
-        raise WorkflowError("Solo el agente asignado puede responder", 403)
+        raise HTTPException(status_code=403, detail="Solo el agente asignado puede responder")
     openRequest = database.getOpenRequest(connection, ticketId)
     if not openRequest:
-        raise WorkflowError("No hay una pregunta pendiente")
+        raise HTTPException(status_code=409, detail="No hay una pregunta pendiente")
     return ticket, openRequest
 
 
@@ -133,11 +129,11 @@ def saveResponse(connection, ticketId, actorId, requestId, answer):
 
 def forwardResponse(connection, ticket, actorId, targetDepartment, question):
     if targetDepartment not in ("CUSTOMER_CARE", "COMPLIANCE"):
-        raise WorkflowError("Departamento de destino no válido", 422)
+        raise HTTPException(status_code=422, detail="Departamento de destino no válido")
     if targetDepartment == ticket["currentDepartment"]:
-        raise WorkflowError("El nuevo departamento debe ser distinto", 422)
+        raise HTTPException(status_code=422, detail="El nuevo departamento debe ser distinto")
     if not question or not question.strip():
-        raise WorkflowError("Se necesita una pregunta para pasar el ticket", 422)
+        raise HTTPException(status_code=422, detail="Se necesita una pregunta para pasar el ticket")
     connection.execute(
         """INSERT INTO ticket_requests
              (ticket_id, from_department, to_department, question, asked_by)
@@ -185,11 +181,11 @@ def resolveTicket(ticketId, actorId, resolution, note):
         actor = requireActor(connection, actorId)
         ticket = requireTicket(connection, ticketId)
         if ticket["status"] != "IN_REVIEW" or ticket["currentDepartment"] != "FRAUD":
-            raise WorkflowError("Solo un ticket en revisión de Fraude puede resolverse")
+            raise HTTPException(status_code=409, detail="Solo un ticket en revisión de Fraude puede resolverse")
         if actor["role"] != "ADMIN" and ticket["currentAssigneeId"] != actorId:
-            raise WorkflowError("Solo el analista asignado puede resolver", 403)
+            raise HTTPException(status_code=403, detail="Solo el analista asignado puede resolver")
         if resolution not in ("CONFIRMED_FRAUD", "FALSE_ALARM"):
-            raise WorkflowError("Resolución no válida", 422)
+            raise HTTPException(status_code=422, detail="Resolución no válida")
 
         orderStatus = "BLOCKED" if resolution == "CONFIRMED_FRAUD" else "RELEASED"
         connection.execute(

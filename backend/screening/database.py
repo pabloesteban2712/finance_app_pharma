@@ -265,7 +265,7 @@ def claimEvaluation(transactionId):
 
 def completeEvaluation(transactionId, decision, source, signals, explanation, modelName, evidenceCodes=None):
     orderStatus = "HELD_FOR_REVIEW" if decision == "FRAUD" else "NORMAL"
-    promptVersion = "screen-v2" if source == "LLM" else None
+    promptVersion = "screen-v3" if source == "LLM" else None
     with connectDb() as connection:
         connection.execute(
             """UPDATE fraud_evaluations

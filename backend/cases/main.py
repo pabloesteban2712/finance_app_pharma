@@ -1,27 +1,23 @@
 import hmac
 import os
 
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 from psycopg.errors import UniqueViolation
 
 from backend.cases import database, workflow
 from backend.cases.models import Answer, Referral, Resolution, TicketSeed
 
 
-app = FastAPI(title="INSUD PHARMA — Cases API", version="0.1.0")
+app = FastAPI()
+frontendOrigins = os.environ.get("FRONTEND_ORIGIN", "http://localhost:5173").split(",")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[origin.strip() for origin in os.environ.get("FRONTEND_ORIGIN", "http://localhost:5173").split(",") if origin.strip()],
+    allow_origins=[origin.strip() for origin in frontendOrigins if origin.strip()],
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type", "X-Actor-Id"],
 )
-
-
-@app.exception_handler(workflow.WorkflowError)
-async def handleWorkflowError(request: Request, error: workflow.WorkflowError):
-    return JSONResponse(status_code=error.statusCode, content={"detail": str(error)})
 
 
 @app.get("/health")

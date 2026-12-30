@@ -13,10 +13,11 @@ from backend.screening.logic import buildSignals, normalExplanation
 from backend.screening.models import NewOrder
 
 
-app = FastAPI(title="INSUD PHARMA — Screening API", version="0.1.0")
+app = FastAPI()
+frontendOrigins = os.environ.get("FRONTEND_ORIGIN", "http://localhost:5173").split(",")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[origin.strip() for origin in os.environ.get("FRONTEND_ORIGIN", "http://localhost:5173").split(",") if origin.strip()],
+    allow_origins=[origin.strip() for origin in frontendOrigins if origin.strip()],
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type", "X-Actor-Id"],
 )
