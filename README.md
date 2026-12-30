@@ -29,6 +29,30 @@ python -m uvicorn backend.screening.main:app --host 127.0.0.1 --port 8000
 
 Definir también `CASES_URL=http://127.0.0.1:8001`, `AI_GATEWAY_API_KEY` y el mismo `INTERNAL_SERVICE_TOKEN` en ambos procesos. `.env.example` sirve como referencia; los procesos Python no cargan `.env` automáticamente, así que hay que definir las variables en las terminales donde se ejecutan. Para una prueba local sin clave, definir `DEMO_LLM_MODE=mock` **solo** en `screening`; la interfaz indica que la evaluación es simulada. En `frontend/`, ejecutar `npm ci` y `npm run dev`, y abrir `http://localhost:5173`. Los contratos OpenAPI están en [screening](http://localhost:8000/docs) y [cases](http://localhost:8001/docs).
 
+### Arranque local con Docker
+
+Como alternativa a instalar Python, PostgreSQL y Node.js, Docker Compose prepara todos los servicios:
+
+```powershell
+docker compose up --build
+```
+
+La primera ejecución crea PostgreSQL, aplica `backend/schema.sql`, carga el seed histórico y arranca `cases`, `screening` y el frontend. La demo usa `DEMO_LLM_MODE=mock`, por lo que no necesita una clave del gateway. Abrir `http://localhost:5173`; las APIs quedan disponibles en `http://localhost:8000/docs` y `http://localhost:8001/docs`.
+
+Para detener los contenedores:
+
+```powershell
+docker compose down
+```
+
+Los datos de PostgreSQL se conservan en el volumen `insud-postgres-data`. Para empezar con una base vacía, borrar ese volumen explícitamente:
+
+```powershell
+docker compose down -v
+```
+
+Este Compose es una ayuda para probar el proyecto en local. El despliegue publicado en Vercel sigue funcionando de forma independiente y no necesita Docker.
+
 ## Demostración de extremo a extremo
 
 En la pantalla de acceso, entrar como Cliente para simular una compra. El Administrador también puede acceder a «Nuevo pedido». Con los valores iniciales, el cliente de Madrid compra 300 EUR con país, dispositivo y producto habituales. No hay señales; el agente LLM devuelve `NO_FRAUD` y no se abre ticket.

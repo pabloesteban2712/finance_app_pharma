@@ -1,0 +1,78 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: insud
+      POSTGRES_USER: insud
+      POSTGRES_PASSWORD: insud
+    ports:
+      - "5432:5432"
+    volumes:
+      - insud-postgres-data:/var/lib/postgresql/data
+      - ./backend/schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U insud -d insud"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  seed:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    environment:
+      DATABASE_URL: postgresql://insud:insud@postgres:5432/insud
+    command: python backend/seed.py
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  cases:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    environment:
+      DATABASE_URL: postgresql://insud:insud@postgres:5432/insud
+      INTERNAL_SERVICE_TOKEN: dev-internal-token-change-me
+      FRONTEND_ORIGIN: http://localhost:5173
+    command: uvicorn backend.cases.main:app --host 0.0.0.0 --port 8001
+    ports:
+      - "8001:8001"
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+
+  screening:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    environment:
+      DATABASE_URL: postgresql://insud:insud@postgres:5432/insud
+      CASES_URL: http://cases:8001
+      INTERNAL_SERVICE_TOKEN: dev-internal-token-change-me
+      FRONTEND_ORIGIN: http://localhost:5173
+      DEMO_LLM_MODE: mock
+    command: uvicorn backend.screening.main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+      cases:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    environment:
+      VITE_SCREENING_API: http://localhost:8000
+      VITE_CASES_API: http://localhost:8001
+    ports:
+      - "5173:5173"
+    depends_on:
+      - screening
+      - cases
+
+volumes:
+  insud-postgres-data:

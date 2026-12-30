@@ -1,0 +1,14 @@
+.git
+.gitignore
+.vercel
+.venv
+.uv-cache
+.uv-python
+.pgdata
+backend/.pytest_cache
+backend/__pycache__
+backend/tests
+frontend/node_modules
+frontend/dist
+*.pyc
+*.pdf
