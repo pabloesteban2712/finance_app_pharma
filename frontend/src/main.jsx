@@ -6,6 +6,7 @@ import './styles/order.css';
 import './styles/transactions.css';
 import './styles/tickets.css';
 import './styles/dashboard.css';
+import './styles/login.css';
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>

@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 import OrderPage from './pages/OrderPage.jsx';
 import TransactionsPage from './pages/TransactionsPage.jsx';
 import TicketsPage from './pages/TicketsPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
+import LoginPage from './pages/LoginPage.jsx';
 
 const tabs = [
   ['order', 'Nuevo pedido'],
@@ -12,49 +13,105 @@ const tabs = [
   ['dashboard', 'Indicadores'],
 ];
 
+function landingTab(role) {
+  if (role === 'CLIENT' || role === 'ADMIN') return 'order';
+  return role === 'REVIEWER' ? 'tickets' : 'dashboard';
+}
+
 export default function App() {
   const [activeTab, setActiveTab] = useState('order');
   const [catalog, setCatalog] = useState(null);
   const [actors, setActors] = useState([]);
-  const [actorId, setActorId] = useState(null);
+  const [actorId, setActorId] = useState(function restoreSession() {
+    const savedId = sessionStorage.getItem('insud-demo-actor');
+    return savedId === null ? null : Number(savedId);
+  });
   const [transactions, setTransactions] = useState([]);
   const [focusedTransactionId, setFocusedTransactionId] = useState(null);
   const [tickets, setTickets] = useState([]);
   const [dashboard, setDashboard] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [loadingProfiles, setLoadingProfiles] = useState(true);
+  const requestVersion = useRef(0);
 
-  async function refreshData() {
+  async function loadProfiles() {
+    setLoadingProfiles(true);
     try {
-      const [nextCatalog, nextActors, nextTransactions, nextTickets, nextDashboard] = await Promise.all([
-        api.catalog(), api.actors(), api.transactions(), api.tickets(), api.dashboard(),
-      ]);
-      setCatalog(nextCatalog);
-      setActors(nextActors);
-      setTransactions(nextTransactions);
-      setTickets(nextTickets);
-      setDashboard(nextDashboard);
-      setActorId(function keepActor(previous) {
-        const defaultActor = nextActors.find(function isClient(actor) { return actor.role === 'CLIENT'; }) || nextActors[0];
-        return nextActors.some(function sameActor(actor) { return actor.id === previous; })
-          ? previous : defaultActor?.id ?? null;
-      });
+      setActors(await api.actors());
       setError('');
     } catch (loadError) {
       setError(loadError.message);
+    } finally {
+      setLoadingProfiles(false);
     }
   }
 
-  useEffect(function loadInitialData() {
-    refreshData();
+  async function refreshData(role) {
+    const version = ++requestVersion.current;
+    try {
+      if (role === 'CLIENT') {
+        const nextCatalog = await api.catalog();
+        if (version === requestVersion.current) {
+          setCatalog(nextCatalog);
+          setError('');
+        }
+        return;
+      }
+      const [nextCatalog, nextTransactions, nextTickets, nextDashboard] = await Promise.all([
+        api.catalog(), api.transactions(), api.tickets(), api.dashboard(),
+      ]);
+      if (version !== requestVersion.current) return;
+      setCatalog(nextCatalog);
+      setTransactions(nextTransactions);
+      setTickets(nextTickets);
+      setDashboard(nextDashboard);
+      setError('');
+    } catch (loadError) {
+      if (version === requestVersion.current) setError(loadError.message);
+    }
+  }
+
+  useEffect(function loadAvailableProfiles() {
+    loadProfiles();
   }, []);
+
+  const actor = actors.find(function selectedActor(item) { return item.id === actorId; });
+
+  useEffect(function loadSessionData() {
+    if (!actor) return;
+    setActiveTab(landingTab(actor.role));
+    refreshData(actor.role);
+  }, [actor?.id]);
+
+  function signIn(nextActor) {
+    requestVersion.current += 1;
+    sessionStorage.setItem('insud-demo-actor', String(nextActor.id));
+    setActorId(nextActor.id);
+    setActiveTab(landingTab(nextActor.role));
+    setCatalog(null);
+    setFocusedTransactionId(null);
+    setError('');
+  }
+
+  function signOut() {
+    requestVersion.current += 1;
+    sessionStorage.removeItem('insud-demo-actor');
+    setActorId(null);
+    setCatalog(null);
+    setTransactions([]);
+    setTickets([]);
+    setDashboard(null);
+    setFocusedTransactionId(null);
+    setError('');
+  }
 
   async function runAction(action) {
     setBusy(true);
     setError('');
     try {
       const result = await action();
-      await refreshData();
+      await refreshData(actor.role);
       return result;
     } catch (actionError) {
       setError(actionError.message);
@@ -64,21 +121,14 @@ export default function App() {
     }
   }
 
-  const actor = actors.find(function selectedActor(item) { return item.id === actorId; });
   const visibleTabs = actor?.role === 'CLIENT'
     ? tabs.filter(function clientTab([id]) { return id === 'order'; })
     : actor?.role === 'ADMIN'
       ? tabs
       : tabs.filter(function internalTab([id]) { return id !== 'order'; });
 
-  function changeActor(event) {
-    const nextActorId = Number(event.target.value);
-    const nextActor = actors.find(function selectedActor(item) { return item.id === nextActorId; });
-    setActorId(nextActorId);
-    if (nextActor?.role === 'CLIENT') setActiveTab('order');
-    if (activeTab === 'order' && nextActor?.role !== 'CLIENT' && nextActor?.role !== 'ADMIN') {
-      setActiveTab(nextActor?.role === 'READER' ? 'dashboard' : 'tickets');
-    }
+  if (!actor) {
+    return <LoginPage actors={actors} loading={loadingProfiles} error={error} onLogin={signIn} onRetry={loadProfiles} />;
   }
 
   return (
@@ -88,13 +138,9 @@ export default function App() {
           <span className="brandMark" aria-hidden="true">✦</span>
           <div className="brandText"><strong>INSUD<span>PHARMA</span></strong><small>CONTROL DE FRAUDE</small></div>
         </div>
-        <div className="actorPicker">
-          <label htmlFor="actor">Rol</label>
-          <select id="actor" value={actorId ?? ''} onChange={changeActor}>
-            {actors.map(function renderActor(item) {
-              return <option key={item.id} value={item.id}>{item.displayName}</option>;
-            })}
-          </select>
+        <div className="sessionControls">
+          <span>{actor.displayName}</span>
+          <button type="button" className="secondaryButton" disabled={busy} onClick={signOut}>Cerrar sesión</button>
         </div>
       </header>
 

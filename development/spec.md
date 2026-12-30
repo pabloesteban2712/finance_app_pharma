@@ -44,6 +44,8 @@ En el frontend, agrupar el código por tareas visibles para el usuario: transacc
 
 La demo incluirá un cuarto perfil, Cliente, para enviar pedidos como cliente de una empresa existente. Debe permitir preparar casos normales y casos con una sola señal de riesgo para verificar la regla de llamada al LLM. Los permisos de Lector, Revisor y Administrador se aplican a la plataforma interna; el envío de pedidos representa una acción externa. El Administrador también puede crear un pedido para probar el recorrido completo.
 
+La selección del perfil ocurre en una pantalla de acceso previa. Dentro de la aplicación se muestra el perfil activo y un botón para cerrar sesión; cambiar de perfil requiere volver a entrar. Esta selección de demostración persiste durante la sesión de la pestaña y no equivale a autenticación real.
+
 Mantener explícito el contrato entre frontend y backend: rutas, cuerpos, respuestas, errores y estados posibles. Documentarlo en OpenAPI generado por FastAPI y mantener el README alineado con el comportamiento real.
 
 ## Estilo de código
@@ -95,15 +97,17 @@ El `main.py` de la raíz es la entrada de Vercel: la variable `INSUD_SERVICE` se
 | Ruta | Responsabilidad |
 | --- | --- |
 | `backend/schema.sql` y `backend/seed.py` | Esquema y carga reproducible de historial. |
-| `backend/screening/main.py` | Modelos y rutas HTTP de pedidos y evaluaciones. |
+| `backend/screening/main.py` | Rutas HTTP de pedidos y evaluaciones. |
+| `backend/screening/models.py` | Contratos de entrada Pydantic para pedidos. |
 | `backend/screening/logic.py` | Señales verificables basadas en historial. |
 | `backend/screening/gateway.py` | Contrato del LLM, llamada externa y validación de respuesta. |
 | `backend/screening/database.py` | Persistencia de pedidos y evaluaciones. |
 | `backend/cases/main.py` | Rutas HTTP de tickets e indicadores. |
+| `backend/cases/models.py` | Contratos de entrada Pydantic para tickets. |
 | `backend/cases/workflow.py` | Transiciones y permisos. |
 | `backend/cases/database.py` | Persistencia de tickets y consultas de indicadores. |
 | `backend/tests/` | Pruebas pytest. |
-| `frontend/src/pages/` | Formulario, transacciones, tickets e indicadores. |
+| `frontend/src/pages/` | Acceso, formulario, transacciones, tickets e indicadores. |
 | `frontend/src/components/` | Componentes reutilizados. |
 | `frontend/src/styles/` | Estilos de base y de cada página. |
 
@@ -143,7 +147,7 @@ El ticket separa `status` (etapa), `current_department` (equipo responsable), `c
 | Confirmar fraude | `IN_REVIEW` en Fraude | Revisor asignado o admin | `RESOLVED` | Nota, `CONFIRMED_FRAUD` y pedido `BLOCKED`. |
 | Cerrar falsa alarma | `IN_REVIEW` en Fraude | Revisor asignado o admin | `RESOLVED` | Nota, `FALSE_ALARM` y pedido `RELEASED`. |
 
-Un ticket resuelto es de solo lectura y no se puede resolver uno pendiente de respuesta. Si dos personas intentan actuar a la vez, se debe aceptar una transición y rechazar la otra. `READER` solo consulta. `REVIEWER` trabaja tickets de cualquier departamento, pero solo resuelve los que tiene asignados cuando están en revisión de Fraude. `ADMIN` puede realizar cualquier transición válida y es el único rol que crea pedidos, reintenta evaluaciones o sincroniza tickets pendientes. La interfaz muestra exactamente estos tres roles y las acciones disponibles; ambos backend imponen los permisos para las escrituras. El selector no constituye autenticación real.
+Un ticket resuelto es de solo lectura y no se puede resolver uno pendiente de respuesta. Si dos personas intentan actuar a la vez, se debe aceptar una transición y rechazar la otra. `CLIENT` crea pedidos sin acceder a la plataforma interna. `READER` solo consulta. `REVIEWER` trabaja tickets de cualquier departamento, pero solo resuelve los que tiene asignados cuando están en revisión de Fraude. `ADMIN` puede realizar cualquier transición válida, crear pedidos, reintentar evaluaciones y sincronizar tickets pendientes. La interfaz muestra cuatro perfiles en el acceso; ambos backend imponen los permisos para las escrituras. La selección de perfil no constituye autenticación real.
 
 ## Datos sintéticos y escenarios de prueba
 
@@ -175,6 +179,6 @@ Las pruebas automáticas deben comprobar seed e idempotencia, relación cliente 
 
 - PostgreSQL compartido conserva claves foráneas, pero acopla los servicios. Separar las bases requeriría eventos, proyecciones y contratos de datos entre servicios.
 - No hay reintento automático de `screening` hacia `cases`; el reintento explícito mantiene retenido el pedido mientras no se sincronice.
-- El selector de roles no autentica personas. Para producción harían falta autenticación y sesiones, además de observabilidad y controles operativos.
+- La pantalla de acceso selecciona perfiles de demostración, sin autenticar personas. Para producción harían falta autenticación y sesiones verificadas por el servidor, además de observabilidad y controles operativos.
 - Los datos sintéticos no calibran umbrales ni permiten medir tasas reales de falsos negativos.
 - La política híbrida pasa cada pedido nuevo por el evaluador, pero solo llama al LLM cuando aparece una señal o falta contexto. Esta interpretación y su posible riesgo de falsos negativos deben explicarse en la defensa.

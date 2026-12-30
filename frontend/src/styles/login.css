@@ -1,0 +1,13 @@
+.loginPage { min-height: 100vh; display: grid; align-content: center; justify-items: center; gap: 22px; padding: 32px 16px; background: radial-gradient(circle at 50% 0, #e1f4f6, #f3f6f7 55%); }
+.loginBrand { justify-content: center; }
+.loginPanel { width: min(100%, 560px); }
+.loginPanel > .muted { margin: 8px 0 25px; }
+.profileList { display: grid; gap: 10px; }
+.profileOption { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 18px; text-align: left; color: #35566a; background: #fff; border: 1px solid #dce8eb; border-radius: 10px; }
+.profileOption:hover, .profileOption:focus-visible { border-color: #03a1b6; background: #f0fafb; }
+.profileOption strong, .profileOption small { display: block; }
+.profileOption strong { font-size: .96rem; }
+.profileOption small { margin-top: 5px; color: #728894; font-size: .8rem; line-height: 1.4; }
+.profileOption > span:last-child { color: #0095a9; font-size: 1.35rem; }
+.loginNote { margin: 0; color: #8195a0; text-align: center; font-size: .77rem; }
+.loginPanel .alert { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

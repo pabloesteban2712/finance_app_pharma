@@ -28,9 +28,8 @@ button { cursor: pointer; }
 .brandText strong { color: #777d82; font-size: 1.43rem; letter-spacing: .015em; line-height: 1; }
 .brandText strong span { color: #00a1b4; }
 .brandText small { color: #7d919b; font-size: .56rem; font-weight: 800; letter-spacing: .22em; }
-.actorPicker { display: grid; gap: 4px; min-width: 260px; }
-.actorPicker label { color: #77909b; font-size: .67rem; text-transform: uppercase; font-weight: 800; letter-spacing: .08em; }
-.actorPicker select { border: 0; border-bottom: 1px solid #c9dade; border-radius: 0; padding: 5px 0; color: #24566a; background: #fff; font-size: .85rem; }
+.sessionControls { display: flex; align-items: center; gap: 14px; }
+.sessionControls span { color: #24566a; font-size: .85rem; font-weight: 800; }
 
 .mainLayout { max-width: 1300px; margin: auto; padding: 44px 24px 80px; }
 .intro { margin-bottom: 28px; }
@@ -106,7 +105,7 @@ td small, .ticketRow small { display: block; color: #8ba0a9; margin-top: 4px; }
 }
 @media (max-width: 680px) {
   .topBar { align-items: start; flex-direction: column; }
-  .actorPicker { width: 100%; }
+  .sessionControls { width: 100%; justify-content: space-between; }
   .mainLayout { padding: 28px 16px 60px; }
   .tabs button { padding: 13px 12px; font-size: .82rem; }
 }

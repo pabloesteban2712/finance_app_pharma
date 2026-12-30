@@ -1,35 +1,13 @@
 import hmac
 import os
-from typing import Literal
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
 from psycopg.errors import UniqueViolation
 
 from backend.cases import database, workflow
-
-
-class TicketSeed(BaseModel):
-    transactionId: int = Field(gt=0)
-    evaluationId: int = Field(gt=0)
-
-
-class Referral(BaseModel):
-    targetDepartment: Literal["CUSTOMER_CARE", "COMPLIANCE"]
-    question: str = Field(min_length=3, max_length=2000)
-
-
-class Answer(BaseModel):
-    answer: str = Field(min_length=3, max_length=2000)
-    targetDepartment: Literal["CUSTOMER_CARE", "COMPLIANCE"] | None = None
-    question: str | None = Field(default=None, max_length=2000)
-
-
-class Resolution(BaseModel):
-    resolution: Literal["CONFIRMED_FRAUD", "FALSE_ALARM"]
-    note: str = Field(min_length=3, max_length=2000)
+from backend.cases.models import Answer, Referral, Resolution, TicketSeed
 
 
 app = FastAPI(title="INSUD PHARMA — Cases API", version="0.1.0")
