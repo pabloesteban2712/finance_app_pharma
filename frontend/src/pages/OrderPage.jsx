@@ -60,7 +60,6 @@ export default function OrderPage({ catalog, actor, busy, runAction, openTransac
     };
     if (nextScenario === 'country') preset.countryCode = 'GB';
     if (nextScenario === 'device') preset.deviceId = `unknown-device-${Date.now()}`;
-    if (nextScenario === 'amount') preset.items = [{ productId: normalProduct.id, quantity: 94 }];
     if (nextScenario === 'category') {
       const newProduct = catalog.products.find(function labProduct(product) { return product.category === 'LAB'; });
       preset.items = [{ productId: newProduct.id, quantity: 1 }];
@@ -141,7 +140,7 @@ export default function OrderPage({ catalog, actor, busy, runAction, openTransac
         <div className="scenarioGrid">
           {[
             ['normal', 'Habitual'], ['country', 'País nuevo'], ['device', 'Dispositivo nuevo'],
-            ['amount', 'Importe 9.400 €'], ['category', 'Categoría nueva'], ['recent', 'Cliente reciente'],
+            ['category', 'Categoría nueva'], ['recent', 'Cliente reciente'],
           ].map(function renderScenario([id, label]) {
             return <button type="button" key={id} className={scenario === id ? 'scenario active' : 'scenario'} onClick={function chooseScenario() { applyScenario(id); }}>{label}</button>;
           })}

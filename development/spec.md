@@ -158,12 +158,11 @@ El formulario permite editar empresa, cliente, artículos, cantidades, canal, m�
 | Habitual | País, dispositivo, importe y productos conocidos | Cero señales y `NO_FRAUD` por reglas. |
 | País nuevo | País nunca usado por el cliente | Una señal envía al LLM. |
 | Dispositivo nuevo | Identificador nunca usado | Una señal envía al LLM. |
-| Importe inusual | Pedido de 9.400 EUR | Señal de importe; posible ticket. |
 | Categoría nueva | Producto fuera del historial | Una señal envía al LLM. |
 | Cliente reciente | Pedido alto por transferencia | Señal contextual y llamada al LLM. |
 | Ráfaga | Tres pedidos próximos | Se activa la señal de frecuencia. |
 
-Recorrido de demostración: un pedido habitual de 300 EUR termina en `NO_FRAUD` sin ticket. Después, uno de 9.400 EUR activa señales; con el LLM simulado devuelve `FRAUD` y abre un ticket. Un analista de Fraud Operations lo toma, consulta a Customer Care, recibe que el cliente no reconoce el pedido y confirma el fraude. El pedido queda `BLOCKED`; el panel incluye el importe y el ticket resuelto. La respuesta del LLM real puede variar.
+Recorrido de demostración: un pedido habitual de 300 EUR termina en `NO_FRAUD` sin ticket. Después, un pedido del mismo cliente desde un país nuevo activa una señal; con el LLM simulado devuelve `FRAUD` y abre un ticket. Un analista de Fraud Operations lo toma, consulta a Customer Care, recibe que el cliente no reconoce el pedido y confirma el fraude. El pedido queda `BLOCKED`; el panel incluye el importe y el ticket resuelto. La respuesta del LLM real puede variar.
 
 ## Persistencia, indicadores y pruebas
 

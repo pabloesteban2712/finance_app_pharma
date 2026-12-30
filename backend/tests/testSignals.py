@@ -36,7 +36,7 @@ def testEachSingleSignalEscalates():
     changes = [
         ({"countryCode": "GB"}, None, "NEW_COUNTRY"),
         ({"deviceId": "unknown-device"}, None, "NEW_DEVICE"),
-        ({"amount": Decimal("9400.00")}, None, "UNUSUAL_AMOUNT"),
+        ({"amount": Decimal("1200.00")}, None, "UNUSUAL_AMOUNT"),
         ({"categories": ["LAB"]}, None, "NEW_CATEGORY"),
         ({"categories": ["FOOD"]}, None, "INDUSTRY_MISMATCH"),
         ({}, {"recentCount": 2}, "ORDER_BURST"),

@@ -86,7 +86,6 @@ def testFullFraudFlowWithPostgres(monkeypatch):
             **normalOrder,
             "externalId": str(uuid.uuid4()),
             "countryCode": "GB",
-            "items": [{"productId": product["id"], "quantity": 94}],
         }
         fraudResponse = screeningClient.post("/transactions", json=fraudOrder, headers=clientHeaders)
         assert fraudResponse.status_code == 201
@@ -94,8 +93,9 @@ def testFullFraudFlowWithPostgres(monkeypatch):
         assert fraud["decision"] == "FRAUD"
         assert fraud["decisionSource"] == "LLM"
         assert fraud["promptVersion"] == "screen-v1"
-        assert "UNUSUAL_AMOUNT" in fraud["evidenceCodes"]
-        assert float(fraud["amount"]) == 9400
+        assert "NEW_COUNTRY" in fraud["evidenceCodes"]
+        assert "UNUSUAL_AMOUNT" not in fraud["evidenceCodes"]
+        assert float(fraud["amount"]) == 300
         assert fraud["ticketId"] is not None
 
         ticketId = fraud["ticketId"]
@@ -124,7 +124,7 @@ def testFullFraudFlowWithPostgres(monkeypatch):
         assert screeningClient.get(f"/transactions/{fraud['id']}").json()["orderStatus"] == "BLOCKED"
         dashboard = casesClient.get("/dashboard").json()
         assert dashboard["flaggedCount"] == 1
-        assert float(dashboard["blockedAmount"]) == 9400
+        assert float(dashboard["blockedAmount"]) == 300
         assert dashboard["byCompany"][0]["companyId"] == company["id"]
         assert dashboard["byProduct"][0]["productId"] == product["id"]
 

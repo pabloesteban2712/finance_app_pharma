@@ -9,7 +9,7 @@ from backend.screening.gateway import GatewayError, evaluateWithLlm
 
 def sampleOrder():
     return {
-        "amount": Decimal("9400.00"),
+        "amount": Decimal("300.00"),
         "channel": "WEB",
         "paymentMethod": "CARD",
         "countryCode": "GB",

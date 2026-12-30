@@ -33,9 +33,9 @@ Definir también `CASES_URL=http://127.0.0.1:8001`, `AI_GATEWAY_API_KEY` y el mi
 
 Seleccionar «Cliente» y abrir «Nuevo pedido» para simular una compra. El Administrador también puede acceder a ese formulario. Usar primero «Habitual»: el cliente de Madrid compra 300 EUR con país, dispositivo y producto habituales. No hay señales; se guarda `NO_FRAUD` con fuente `RULES` y no se abre ticket.
 
-Después usar «Importe 9.400 €». El importe genera `UNUSUAL_AMOUNT` y se envía al LLM. Con `DEMO_LLM_MODE=mock` se obtiene `FRAUD` de forma reproducible. El pedido queda retenido y aparece un ticket. Cambiar al rol Revisor: tomar el ticket, preguntar a Atención al Cliente, tomar la consulta, registrar que el cliente no reconoce el pedido y devolverla. El mismo revisor confirma el fraude. «Indicadores» mostrará el importe bloqueado y el ticket resuelto. Con un LLM real, el resultado dependerá de su respuesta; las señales y la explicación quedan visibles para revisarlo.
+Después usar «País nuevo». Esa señal envía el pedido al LLM. Con `DEMO_LLM_MODE=mock` se obtiene `FRAUD` de forma reproducible. El pedido queda retenido y aparece un ticket. Cambiar al rol Revisor: tomar el ticket, preguntar a Atención al Cliente, tomar la consulta, registrar que el cliente no reconoce el pedido y devolverla. El mismo revisor confirma el fraude. «Indicadores» mostrará el importe bloqueado y el ticket resuelto. Con un LLM real, el resultado dependerá de su respuesta; las señales y la explicación quedan visibles para revisarlo.
 
-Otros casos preparados: país nuevo, dispositivo nuevo, categoría nueva, cliente reciente y una ráfaga de tres pedidos. El formulario es editable. Empresa y cliente se eligen del seed y el backend verifica su relación. El importe se calcula desde los artículos, no desde un campo libre.
+Otros casos preparados: dispositivo nuevo, categoría nueva, cliente reciente y una ráfaga de tres pedidos. El formulario es editable. Empresa y cliente se eligen del seed y el backend verifica su relación. El importe se calcula desde los artículos, no desde un campo libre.
 
 ## Arquitectura
 
