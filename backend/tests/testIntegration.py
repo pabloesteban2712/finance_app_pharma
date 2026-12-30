@@ -92,7 +92,7 @@ def testFullFraudFlowWithPostgres(monkeypatch):
         fraud = fraudResponse.json()
         assert fraud["decision"] == "FRAUD"
         assert fraud["decisionSource"] == "LLM"
-        assert fraud["promptVersion"] == "screen-v1"
+        assert fraud["promptVersion"] == "screen-v2"
         assert "NEW_COUNTRY" in fraud["evidenceCodes"]
         assert "UNUSUAL_AMOUNT" not in fraud["evidenceCodes"]
         assert float(fraud["amount"]) == 300

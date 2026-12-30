@@ -136,7 +136,7 @@ export default function OrderPage({ catalog, actor, busy, runAction, openTransac
         {result && <div className="panel resultPanel">
           <p className="eyebrow">RESULTADO · #{result.id}</p>
           <h3>{actor.role === 'CLIENT' ? 'Pedido recibido' : result.decision || statusLabel(result.evaluationStatus)}</h3>
-          <p>{actor.role === 'CLIENT' ? 'Puedes consultar el estado de tu pedido aquí.' : result.explanation || result.errorMessage || 'Evaluación en curso.'}</p>
+          <p className={actor.role === 'ADMIN' ? 'explanation' : undefined}>{actor.role === 'CLIENT' ? 'Puedes consultar el estado de tu pedido aquí.' : result.explanation || result.errorMessage || 'Evaluación en curso.'}</p>
           {actor.role === 'ADMIN' && <div className="resultMeta"><span>Fuente</span><strong>{result.modelName === 'demo-mock' ? 'LLM simulado' : result.decisionSource || '—'}</strong></div>}
           <div className="resultMeta"><span>Estado del pedido</span><strong>{statusLabel(result.orderStatus)}</strong></div>
           {actor.role === 'ADMIN' && <SignalList signals={result.signals} />}

@@ -98,7 +98,7 @@ td small, .ticketRow small { display: block; color: #8ba0a9; margin-top: 4px; }
 .detailPanel h3 { margin-bottom: 6px; }
 .detailPanel .muted { margin: 0; }
 .detailAmount { color: #124e6a; font-size: 1.7rem; font-weight: 800; margin: 18px 0; }
-.explanation { color: #5a7280; font-size: .88rem; background: #f4f8f9; border-radius: 9px; padding: 12px; }
+.explanation { color: #405e6e; font-size: 1rem; line-height: 1.7; white-space: pre-line; background: #f4f8f9; border-radius: 9px; padding: 16px; }
 @media (max-width: 1050px) {
   .twoColumns, .twoColumns.wideLeft { grid-template-columns: 1fr; }
   .detailPanel { position: static; }

@@ -8,7 +8,7 @@
 .orderTotal { display: flex; justify-content: space-between; align-items: center; margin: 22px 0; padding: 16px 0; border-top: 1px solid #e4edef; border-bottom: 1px solid #e4edef; color: #6b828e; }
 .orderTotal strong { color: #184d66; font-size: 1.55rem; }
 .resultPanel h3 { font-size: 1.6rem; margin-bottom: 10px; }
-.resultPanel > p:not(.eyebrow) { color: #5e7582; font-size: .9rem; }
+.resultPanel > p:not(.eyebrow):not(.explanation) { color: #5e7582; font-size: .9rem; }
 @media (max-width: 680px) {
   .fieldGrid { grid-template-columns: 1fr; }
 }
