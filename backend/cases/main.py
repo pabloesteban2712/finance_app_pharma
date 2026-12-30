@@ -37,7 +37,7 @@ class Resolution(BaseModel):
 app = FastAPI(title="INSUD PHARMA — Cases API", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[os.environ.get("FRONTEND_ORIGIN", "http://localhost:5173")],
+    allow_origins=[origin.strip() for origin in os.environ.get("FRONTEND_ORIGIN", "http://localhost:5173").split(",") if origin.strip()],
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type", "X-Actor-Id"],
 )

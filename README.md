@@ -2,6 +2,20 @@
 
 Primera versión funcional del caso técnico. Un pedido nuevo se compara con 1000 transacciones históricas sintéticas. Si no presenta señales y el historial es suficiente, se registra `NO_FRAUD` por reglas. **Una sola señal** o falta de historial lo envía a un LLM mediante Vercel AI Gateway. Un resultado `FRAUD` abre un ticket; la decisión final de bloquear o liberar siempre la toma una persona.
 
+## Despliegue en Vercel
+
+El repositorio se importa **tres veces** como proyectos de Vercel: `cases`, `screening` y `frontend`. Cada backend es una función FastAPI independiente. Ambos usan la misma base PostgreSQL. La clave de AI Gateway en el `.env` local **no se sube sola a Vercel**: hay que añadirla como variable de entorno del proyecto `screening`.
+
+1. Crear una base PostgreSQL gestionada, por ejemplo con la integración de Neon del Marketplace de Vercel. Obtener su URL de conexión y guardarla como `DATABASE_URL` en ambos proyectos backend. Usar una base vacía para la primera carga. Desde una terminal local con acceso a esa base, ejecutar `psql "$env:DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/schema.sql` en PowerShell y después `python backend/seed.py` con la misma variable `DATABASE_URL`. El seed es repetible y comprueba que haya exactamente 1000 pedidos históricos.
+2. Importar el repositorio en Vercel como proyecto `cases`. Dejar la **Root Directory** en la raíz del repositorio. Vercel detectará `main.py` y `requirements.txt`. Añadir `INSUD_SERVICE=cases`, `DATABASE_URL` y un `INTERNAL_SERVICE_TOKEN` largo y aleatorio. Desplegar y comprobar `https://URL-CASES/health`.
+3. Importar el mismo repositorio como proyecto `screening`, también con Root Directory en la raíz. Añadir `INSUD_SERVICE=screening`, el mismo `DATABASE_URL` e `INTERNAL_SERVICE_TOKEN`, `CASES_URL=https://URL-CASES`, `AI_GATEWAY_API_KEY` y `DEMO_LLM_MODE=live`. `AI_GATEWAY_MODEL` es opcional; por defecto se usa `openai/gpt-4o-mini`. Desplegar y comprobar `https://URL-SCREENING/health`.
+4. Importar el repositorio una tercera vez como proyecto `frontend`, con **Root Directory `frontend`** y framework Vite. Añadir `VITE_SCREENING_API=https://URL-SCREENING` y `VITE_CASES_API=https://URL-CASES` antes de desplegar; Vite incorpora estas URL durante la compilación.
+5. En los dos proyectos backend, añadir `FRONTEND_ORIGIN=https://URL-FRONTEND` y volver a desplegarlos. Puede contener varias URL separadas por coma si se usan alias. Abrir la app y probar un pedido normal y otro con una señal de riesgo.
+
+La URL de PostgreSQL, el token interno y la clave del gateway son **secretos de servidor**: nunca deben empezar por `VITE_`. Si se cambian variables en Vercel, hay que desplegar de nuevo. Los despliegues de vista previa necesitan sus propias URL permitidas en `FRONTEND_ORIGIN` o una configuración de proxy. Las tres aplicaciones comparten datos entre entornos si usan la misma `DATABASE_URL`; para separar pruebas y producción se necesitan bases distintas.
+
+Vercel documenta [FastAPI como función Python](https://vercel.com/docs/frameworks/backend/fastapi), [proyectos importados desde Git](https://vercel.com/docs/git) y [PostgreSQL mediante el Marketplace](https://vercel.com/docs/postgres). Esta configuración de Vercel está preparada en el repositorio; el despliegue real requiere conectar la cuenta y proporcionar la base gestionada.
+
 ## Arranque rápido con Docker
 
 Requisitos: Docker Compose y una clave de Vercel AI Gateway para usar el LLM real.
