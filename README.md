@@ -33,7 +33,9 @@ Elegimos microservicios porque separan dos responsabilidades de negocio diferent
 
 En la demo, `screening` se comunica con `cases` mediante HTTP interno y ambos comparten PostgreSQL. Esta decisión reduce la complejidad de despliegue y permite conservar las relaciones y claves foráneas visibles en una prueba técnica.
 
-En producción, cada microservicio debería ser dueño de su propia base de datos. `screening` publicaría un evento `FraudDetected` en Kafka, RabbitMQ o un broker equivalente; `cases` consumiría el evento y crearía el ticket en su propia base. El broker permitiría reintentos y desacoplaría los servicios. No lo implementamos aquí porque el contexto es una demo pequeña y añadir un broker no mejora el recorrido que se evalúa.
+En producción, cada microservicio debería ser dueño de su propia base de datos. `screening` publicaría un evento `FraudDetected` en Kafka, RabbitMQ u otra broker similar; `cases` consumiría el evento y crearía el ticket en su propia base. 
+El broker permitiría reintentos y desacoplaría los servicios. 
+No lo implementamos aquí porque el contexto es una demo pequeña y añadir un broker no mejora el recorrido que se evalúa.
 
 ## Diseño del código
 
@@ -90,3 +92,13 @@ docker-compose.yml
 ```
 
 El alcance es una demostración técnica. SSO, autenticación real, integraciones externas, endurecimiento productivo y un broker de eventos quedan como evolución posterior.
+
+## Próximos pasos hacia producción
+
+- **Autenticación real:** sustituir la selección de perfil de la demo por login, sesiones o tokens, permisos persistentes y auditoría de identidad.
+- **Propiedad de datos:** dar a `screening` y `cases` bases de datos separadas, con migraciones versionadas y contratos explícitos entre servicios.
+- **Comunicación asíncrona:** publicar `FraudDetected` desde `screening` y consumirlo en `cases` mediante Kafka, RabbitMQ, SQS o una alternativa equivalente, con reintentos e idempotencia.
+- **Tests y cobertura:** ampliar los casos unitarios, de integración y de contrato; probar errores de base de datos, caídas del gateway, duplicados, concurrencia, permisos y recuperación de mensajes. Antes de producción habría que medir la cobertura y elevarla de forma deliberada, no asumir que la cobertura de la demo es suficiente.
+- **LLM en producción:** evaluar modelos con datos etiquetados, calibrar señales y umbrales, registrar coste y latencia, y monitorizar falsos positivos y falsos negativos.
+- **Operación:** añadir observabilidad, métricas, trazas, alertas, gestión de secretos, rate limiting, backups y despliegues separados para desarrollo, staging y producción.
+- **Datos y seguridad:** validación adicional en base de datos, retención y anonimización, control de acceso real y revisión de datos personales.
