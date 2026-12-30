@@ -42,7 +42,7 @@ En el backend, las rutas reciben y validan datos de HTTP, llaman a servicios y t
 
 En el frontend, agrupar el código por tareas visibles para el usuario: transacciones, cola de tickets, detalle y resolución, y paneles. Los componentes deben representar estados y acciones concretas. Mostrar carga, vacío y error cuando afecten a un flujo principal.
 
-La demo incluirá una pantalla de creación de pedidos que simule a un cliente de una empresa existente. Debe permitir preparar casos normales y casos con una sola señal de riesgo para verificar la regla de llamada al LLM.
+La demo incluirá un cuarto perfil, Cliente, para enviar pedidos como cliente de una empresa existente. Debe permitir preparar casos normales y casos con una sola señal de riesgo para verificar la regla de llamada al LLM. Los permisos de Lector, Revisor y Administrador se aplican a la plataforma interna; el envío de pedidos representa una acción externa. El Administrador también puede crear un pedido para probar el recorrido completo.
 
 Mantener explícito el contrato entre frontend y backend: rutas, cuerpos, respuestas, errores y estados posibles. Documentarlo en OpenAPI generado por FastAPI y mantener el README alineado con el comportamiento real.
 

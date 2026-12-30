@@ -17,10 +17,11 @@ def listActors():
         ).fetchall()
     actorsByRole = {actor["role"]: actor for actor in actors}
     roleNames = {"READER": "Lector", "REVIEWER": "Revisor", "ADMIN": "Administrador"}
-    return [
+    internalActors = [
         {**actorsByRole[role], "displayName": roleNames[role]}
         for role in ("READER", "REVIEWER", "ADMIN") if role in actorsByRole
     ]
+    return [{"id": 0, "role": "CLIENT", "department": None, "displayName": "Cliente"}, *internalActors]
 
 
 def getActor(connection, actorId):

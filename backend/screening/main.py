@@ -47,6 +47,11 @@ def requireAdmin(actorId):
         raise HTTPException(status_code=403, detail="Solo el administrador puede gestionar pedidos y reintentos")
 
 
+def requireOrderCreator(actorId):
+    if actorId != 0:
+        requireAdmin(actorId)
+
+
 def syncFraudTicket(order):
     if order["decision"] != "FRAUD" or order["ticketId"]:
         return True
@@ -135,7 +140,7 @@ def getTransaction(transactionId: int):
 
 @app.post("/transactions", status_code=201)
 def createTransaction(order: NewOrder, actorId: int = Header(alias="X-Actor-Id")):
-    requireAdmin(actorId)
+    requireOrderCreator(actorId)
     requestText = json.dumps(order.model_dump(), sort_keys=True, ensure_ascii=False)
     requestHash = hashlib.sha256(requestText.encode("utf-8")).hexdigest()
     try:

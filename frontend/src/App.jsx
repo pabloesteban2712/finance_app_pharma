@@ -34,8 +34,8 @@ export default function App() {
       setTickets(nextTickets);
       setDashboard(nextDashboard);
       setActorId(function keepActor(previous) {
-        const defaultActor = nextActors.find(function isAdmin(actor) { return actor.role === 'ADMIN'; }) || nextActors[0];
-        return previous && nextActors.some(function sameActor(actor) { return actor.id === previous; })
+        const defaultActor = nextActors.find(function isClient(actor) { return actor.role === 'CLIENT'; }) || nextActors[0];
+        return nextActors.some(function sameActor(actor) { return actor.id === previous; })
           ? previous : defaultActor?.id || null;
       });
       setError('');
@@ -64,14 +64,18 @@ export default function App() {
   }
 
   const actor = actors.find(function selectedActor(item) { return item.id === actorId; });
-  const visibleTabs = actor?.role === 'ADMIN'
-    ? tabs : tabs.filter(function skipOrder([id]) { return id !== 'order'; });
+  const visibleTabs = actor?.role === 'CLIENT'
+    ? tabs.filter(function clientTab([id]) { return id === 'order'; })
+    : actor?.role === 'ADMIN'
+      ? tabs
+      : tabs.filter(function internalTab([id]) { return id !== 'order'; });
 
   function changeActor(event) {
     const nextActorId = Number(event.target.value);
     const nextActor = actors.find(function selectedActor(item) { return item.id === nextActorId; });
     setActorId(nextActorId);
-    if (activeTab === 'order' && nextActor?.role !== 'ADMIN') {
+    if (nextActor?.role === 'CLIENT') setActiveTab('order');
+    if (activeTab === 'order' && nextActor?.role !== 'CLIENT' && nextActor?.role !== 'ADMIN') {
       setActiveTab(nextActor?.role === 'READER' ? 'dashboard' : 'tickets');
     }
   }
@@ -85,7 +89,7 @@ export default function App() {
         </div>
         <div className="actorPicker">
           <label htmlFor="actor">Rol</label>
-          <select id="actor" value={actorId || ''} onChange={changeActor}>
+          <select id="actor" value={actorId ?? ''} onChange={changeActor}>
             {actors.map(function renderActor(item) {
               return <option key={item.id} value={item.id}>{item.displayName}</option>;
             })}
@@ -95,9 +99,9 @@ export default function App() {
 
       <main className="mainLayout">
         <div className="intro">
-          <p className="eyebrow">PLATAFORMA INTERNA · DEMOSTRACIÓN</p>
-          <h1>Revisión de transacciones</h1>
-          <p>Del pedido nuevo a una decisión humana, con cada paso explicado y registrado.</p>
+          <p className="eyebrow">{actor?.role === 'CLIENT' ? 'PORTAL DE PEDIDOS · DEMOSTRACIÓN' : 'PLATAFORMA INTERNA · DEMOSTRACIÓN'}</p>
+          <h1>{actor?.role === 'CLIENT' ? 'Nuevo pedido' : 'Revisión de transacciones'}</h1>
+          <p>{actor?.role === 'CLIENT' ? 'Prepara y envía un pedido como cliente de una empresa existente.' : 'Del pedido nuevo a una decisión humana, con cada paso explicado y registrado.'}</p>
         </div>
 
         <nav className="tabs" aria-label="Secciones">
@@ -108,7 +112,7 @@ export default function App() {
 
         {error && <div className="alert error" role="alert">{error}</div>}
         {!catalog && !error && <div className="panel">Cargando datos de demostración…</div>}
-        {catalog && actor?.role === 'ADMIN' && activeTab === 'order' && <OrderPage catalog={catalog} actor={actor} busy={busy} runAction={runAction} openTransactions={function openTransactions() { setActiveTab('transactions'); }} />}
+        {catalog && (actor?.role === 'CLIENT' || actor?.role === 'ADMIN') && activeTab === 'order' && <OrderPage catalog={catalog} actor={actor} busy={busy} runAction={runAction} openTransactions={function openTransactions() { setActiveTab('transactions'); }} />}
         {catalog && activeTab === 'transactions' && <TransactionsPage transactions={transactions} actor={actor} busy={busy} runAction={runAction} openTickets={function openTickets() { setActiveTab('tickets'); }} />}
         {catalog && activeTab === 'tickets' && <TicketsPage tickets={tickets} actor={actor} busy={busy} runAction={runAction} />}
         {catalog && activeTab === 'dashboard' && <DashboardPage dashboard={dashboard} />}

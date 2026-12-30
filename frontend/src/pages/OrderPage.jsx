@@ -196,16 +196,18 @@ export default function OrderPage({ catalog, actor, busy, runAction, openTransac
       </section>
 
       <aside className="sideStack">
-        <div className="infoPanel"><p className="eyebrow">CÓMO FUNCIONA</p><h3>Cada pedido pasa por el backend</h3><p>Si no hay señales y existe historial suficiente, se registra <strong>NO_FRAUD</strong>. Una sola señal envía el caso al LLM. Un resultado <strong>FRAUD</strong> abre un ticket para revisión humana.</p></div>
+        {actor.role === 'CLIENT'
+          ? <div className="infoPanel"><p className="eyebrow">TU PEDIDO</p><h3>Envío de prueba</h3><p>Elige una empresa y un cliente de los datos de demostración. Al enviarlo, el pedido pasa por la evaluación automática.</p></div>
+          : <div className="infoPanel"><p className="eyebrow">CÓMO FUNCIONA</p><h3>Cada pedido pasa por el backend</h3><p>Si no hay señales y existe historial suficiente, se registra <strong>NO_FRAUD</strong>. Una sola señal envía el caso al LLM. Un resultado <strong>FRAUD</strong> abre un ticket para revisión humana.</p></div>}
         {result && <div className="panel resultPanel">
           <p className="eyebrow">RESULTADO · #{result.id}</p>
-          <h3>{result.decision || statusLabel(result.evaluationStatus)}</h3>
-          <p>{result.explanation || result.errorMessage || 'Evaluación en curso.'}</p>
-          <div className="resultMeta"><span>Fuente</span><strong>{result.modelName === 'demo-mock' ? 'LLM simulado' : result.decisionSource || '—'}</strong></div>
+          <h3>{actor.role === 'CLIENT' ? 'Pedido recibido' : result.decision || statusLabel(result.evaluationStatus)}</h3>
+          <p>{actor.role === 'CLIENT' ? 'Puedes consultar el estado de tu pedido aquí.' : result.explanation || result.errorMessage || 'Evaluación en curso.'}</p>
+          {actor.role === 'ADMIN' && <div className="resultMeta"><span>Fuente</span><strong>{result.modelName === 'demo-mock' ? 'LLM simulado' : result.decisionSource || '—'}</strong></div>}
           <div className="resultMeta"><span>Estado del pedido</span><strong>{statusLabel(result.orderStatus)}</strong></div>
-          <SignalList signals={result.signals} />
-          {result.ticketId && <button className="secondaryButton" onClick={openTransactions}>Ver transacción y ticket</button>}
-          {result.evaluationStatus === 'PENDING_RETRY' && <button className="secondaryButton" disabled={busy} onClick={retryEvaluation}>Reintentar evaluación</button>}
+          {actor.role === 'ADMIN' && <SignalList signals={result.signals} />}
+          {result.ticketId && actor.role === 'ADMIN' && <button className="secondaryButton" onClick={openTransactions}>Ver transacción y ticket</button>}
+          {result.evaluationStatus === 'PENDING_RETRY' && actor.role === 'ADMIN' && <button className="secondaryButton" disabled={busy} onClick={retryEvaluation}>Reintentar evaluación</button>}
         </div>}
       </aside>
     </div>
