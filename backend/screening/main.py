@@ -14,10 +14,9 @@ from backend.screening.models import NewOrder
 
 
 app = FastAPI()
-frontendOrigins = os.environ.get("FRONTEND_ORIGIN", "http://localhost:5173").split(",")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[origin.strip() for origin in frontendOrigins if origin.strip()],
+    allow_origins=os.getenv("FRONTEND_ORIGIN", "http://localhost:5173").split(","),
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type", "X-Actor-Id"],
 )
