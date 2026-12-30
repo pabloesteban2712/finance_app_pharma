@@ -132,11 +132,11 @@ def testFullFraudFlowWithPostgres(monkeypatch):
         assert dashboard["byCompany"][0]["companyId"] == company["id"]
         assert dashboard["byProduct"][0]["productId"] == product["id"]
 
-        from backend.screening.gateway import GatewayError
+        from fastapi import HTTPException
         workingEvaluator = screeningModule.evaluateWithLlm
 
-        def unavailableGateway(order, signals):
-            raise GatewayError("Proveedor no disponible")
+        def unavailableGateway(order, signals, context=None):
+            raise HTTPException(status_code=502, detail="Proveedor no disponible")
 
         monkeypatch.setattr(screeningModule, "evaluateWithLlm", unavailableGateway)
         pendingOrder = {

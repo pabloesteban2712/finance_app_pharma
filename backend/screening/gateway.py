@@ -2,10 +2,7 @@ import json
 import os
 
 import httpx
-
-
-class GatewayError(Exception):
-    pass
+from fastapi import HTTPException
 
 
 def describeSignal(signal):
@@ -127,21 +124,21 @@ def requestGatewayDecision(payload, apiKey):
         content = response.json()["choices"][0]["message"]["content"]
         return json.loads(content)
     except (httpx.HTTPError, KeyError, IndexError, TypeError, json.JSONDecodeError) as error:
-        raise GatewayError(f"El proveedor no devolvió una evaluación válida: {type(error).__name__}") from None
+        raise HTTPException(status_code=502, detail=f"El proveedor no devolvió una evaluación válida: {type(error).__name__}") from None
 
 
 
 def validateGatewayDecision(result, signals, modelName):
     if not isinstance(result, dict):
-        raise GatewayError("El proveedor no devolvió un objeto de evaluación")
+        raise HTTPException(status_code=502, detail="El proveedor no devolvió un objeto de evaluación")
     decision = result.get("decision")
     explanation = result.get("explanation")
     evidenceCodes = result.get("evidenceCodes")
     validCodes = {signal["code"] for signal in signals}
     if decision not in ("FRAUD", "NO_FRAUD"):
-        raise GatewayError("El proveedor devolvió una decisión desconocida")
+        raise HTTPException(status_code=502, detail="El proveedor devolvió una decisión desconocida")
     if not isinstance(explanation, str) or not explanation.strip():
-        raise GatewayError("El proveedor no devolvió una explicación")
+        raise HTTPException(status_code=502, detail="El proveedor no devolvió una explicación")
     if (
         not isinstance(evidenceCodes, list)
         or not all(isinstance(code, str) for code in evidenceCodes)
@@ -149,7 +146,7 @@ def validateGatewayDecision(result, signals, modelName):
         or (validCodes and not evidenceCodes)
         or (not validCodes and evidenceCodes)
     ):
-        raise GatewayError("El proveedor citó señales inexistentes")
+        raise HTTPException(status_code=502, detail="El proveedor citó señales inexistentes")
 
     return {
         "decision": decision,
@@ -165,7 +162,7 @@ def evaluateWithLlm(order, signals, context=None):
 
     apiKey = os.environ.get("AI_GATEWAY_API_KEY", "").strip()
     if not apiKey:
-        raise GatewayError("Falta AI_GATEWAY_API_KEY")
+        raise HTTPException(status_code=503, detail="Falta AI_GATEWAY_API_KEY")
 
     modelName = os.environ.get("AI_GATEWAY_MODEL", "openai/gpt-4o-mini")
     payload = buildGatewayPayload(order, signals, modelName, context)

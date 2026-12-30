@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from psycopg.errors import UniqueViolation
 
 from backend.screening import database
-from backend.screening.gateway import GatewayError, evaluateWithLlm
+from backend.screening.gateway import evaluateWithLlm
 from backend.screening.logic import buildSignals
 from backend.screening.models import NewOrder
 
@@ -65,8 +65,8 @@ def requireLiveOrder(transactionId):
 def completeLlmEvaluation(transactionId, order, signals, context):
     try:
         result = evaluateWithLlm(order, signals, context)
-    except GatewayError as error:
-        database.markEvaluationRetry(transactionId, signals, str(error))
+    except HTTPException as error:
+        database.markEvaluationRetry(transactionId, signals, str(error.detail))
         return
     database.completeEvaluation(
         transactionId, result["decision"], "LLM", signals,

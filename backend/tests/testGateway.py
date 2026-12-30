@@ -3,8 +3,9 @@ import json as jsonModule
 
 import httpx
 import pytest
+from fastapi import HTTPException
 
-from backend.screening.gateway import GatewayError, evaluateWithLlm
+from backend.screening.gateway import evaluateWithLlm
 
 
 def sampleOrder():
@@ -29,7 +30,7 @@ def testMockEscalationReturnsFraud(monkeypatch):
 def testNoKeyIsNotNoFraud(monkeypatch):
     monkeypatch.setenv("DEMO_LLM_MODE", "live")
     monkeypatch.delenv("AI_GATEWAY_API_KEY", raising=False)
-    with pytest.raises(GatewayError, match="AI_GATEWAY_API_KEY"):
+    with pytest.raises(HTTPException, match="AI_GATEWAY_API_KEY"):
         evaluateWithLlm(sampleOrder(), [{"code": "NEW_COUNTRY"}])
 
 
@@ -58,7 +59,7 @@ def testGatewayRejectsInventedEvidence(monkeypatch):
         return httpx.Response(200, json={"choices": [{"message": {"content": jsonModule.dumps(content)}}]}, request=httpx.Request("POST", url))
 
     monkeypatch.setattr(httpx, "post", fakePost)
-    with pytest.raises(GatewayError, match="señales inexistentes"):
+    with pytest.raises(HTTPException, match="señales inexistentes"):
         evaluateWithLlm(sampleOrder(), [{"code": "NEW_COUNTRY"}])
 
 
