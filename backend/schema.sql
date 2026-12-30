@@ -59,6 +59,12 @@ CREATE TABLE transaction_items (
     UNIQUE (transaction_id, product_id)
 );
 
+CREATE TABLE industry_categories (
+    industry TEXT NOT NULL,
+    category TEXT NOT NULL,
+    PRIMARY KEY (industry, category)
+);
+
 CREATE INDEX idx_clients_company ON clients (company_id);
 CREATE INDEX idx_transactions_client_time ON transactions (client_id, occurred_at DESC);
 CREATE INDEX idx_transactions_occurred_at ON transactions (occurred_at);
@@ -71,8 +77,11 @@ CREATE TABLE fraud_evaluations (
     decision TEXT CHECK (decision IN ('FRAUD', 'NO_FRAUD')),
     decision_source TEXT CHECK (decision_source IN ('RULES', 'LLM')),
     signals JSONB NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(signals) = 'array'),
+    evidence_codes JSONB NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(evidence_codes) = 'array'),
     explanation TEXT,
     model_name TEXT,
+    rule_version TEXT NOT NULL DEFAULT 'rules-v1',
+    prompt_version TEXT,
     error_message TEXT,
     attempt_count INTEGER NOT NULL DEFAULT 0 CHECK (attempt_count >= 0),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),

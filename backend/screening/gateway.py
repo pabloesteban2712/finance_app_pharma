@@ -12,15 +12,20 @@ class GatewayError(Exception):
 
 def mockDecision(signals):
     codes = {signal["code"] for signal in signals}
-    fraudCodes = {"NEW_COUNTRY", "UNUSUAL_AMOUNT", "ORDER_BURST", "RECENT_CLIENT_HIGH_VALUE"}
+    fraudCodes = {
+        "NEW_COUNTRY", "UNUSUAL_AMOUNT", "ORDER_BURST",
+        "RECENT_CLIENT_HIGH_VALUE", "INDUSTRY_MISMATCH",
+    }
     decision = "FRAUD" if codes & fraudCodes else "NO_FRAUD"
     details = []
     for signal in signals:
         detail = signal.get("description", signal["code"])
         if signal.get("observed") is not None:
-            detail += f" Valor observado: {signal['observed']}."
+            observed = signal["observed"]
+            detail += f" Valor observado: {', '.join(observed) if isinstance(observed, list) else observed}."
         if signal.get("baseline") is not None:
-            detail += f" Referencia: {signal['baseline']}."
+            baseline = signal["baseline"]
+            detail += f" Referencia: {', '.join(baseline) if isinstance(baseline, list) else baseline}."
         details.append(detail)
     prefix = "Se recomienda revisión humana. " if decision == "FRAUD" else "No se recomienda abrir un ticket. "
     explanation = prefix + " ".join(details)

@@ -92,6 +92,7 @@ def screenOrder(transactionId):
         signals,
         result["explanation"],
         result["modelName"],
+        result["evidenceCodes"],
     )
     savedOrder = database.getOrder(transactionId)
     syncFraudTicket(savedOrder)

@@ -10,6 +10,7 @@ def normalContext():
         "countries": ["ES"],
         "devices": ["seed-1-device-1"],
         "categories": ["MEDICAL"],
+        "industryCategories": ["MEDICAL", "LAB"],
         "recentCount": 0,
         "clientAgeDays": 400,
     }
@@ -37,6 +38,7 @@ def testEachSingleSignalEscalates():
         ({"deviceId": "unknown-device"}, None, "NEW_DEVICE"),
         ({"amount": Decimal("9400.00")}, None, "UNUSUAL_AMOUNT"),
         ({"categories": ["LAB"]}, None, "NEW_CATEGORY"),
+        ({"categories": ["FOOD"]}, None, "INDUSTRY_MISMATCH"),
         ({}, {"recentCount": 2}, "ORDER_BURST"),
     ]
     for orderChanges, contextChanges, expectedCode in changes:

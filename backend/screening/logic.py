@@ -63,6 +63,24 @@ def buildSignals(order, context):
             "baseline": context["categories"],
         })
 
+    industryCategories = context.get("industryCategories", [])
+    if not industryCategories:
+        signals.append({
+            "code": "UNKNOWN_INDUSTRY_PROFILE",
+            "description": "No hay categorías de referencia para el sector de la empresa.",
+            "observed": order["categories"],
+            "baseline": [],
+        })
+    else:
+        unexpectedCategories = sorted(set(order["categories"]) - set(industryCategories))
+        if unexpectedCategories:
+            signals.append({
+                "code": "INDUSTRY_MISMATCH",
+                "description": "El pedido contiene categorías fuera del perfil del sector de la empresa.",
+                "observed": unexpectedCategories,
+                "baseline": industryCategories,
+            })
+
     if (
         context["clientAgeDays"] < 30
         and order["amount"] > Decimal("1000")

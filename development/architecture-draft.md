@@ -63,7 +63,7 @@ Los nombres de variables y funciones son `camelCase` en Python y JavaScript, seg
 
 ## Datos y evaluación
 
-El seed genera 10 empresas, 50 clientes, 40 productos y exactamente 1000 transacciones históricas. Entra por un comando de preparación, no por el endpoint de pedidos nuevos, y no llama al LLM. El historial permite comparar importes, países, dispositivos, categorías y frecuencia. Los pedidos nuevos siempre pertenecen a una empresa y un cliente existentes.
+El seed genera 10 empresas, 50 clientes, 40 productos y exactamente 1000 transacciones históricas. Entra por un comando de preparación, no por el endpoint de pedidos nuevos, y no llama al LLM. El historial permite comparar importes, países, dispositivos, categorías y frecuencia. `industry_categories` define categorías de referencia para cada sector. Los pedidos nuevos siempre pertenecen a una empresa y un cliente existentes.
 
 Cada pedido nuevo pasa por el evaluador híbrido. Si no hay señales y existe historial suficiente, guarda `NO_FRAUD` con fuente `RULES`. **Una sola señal o historial insuficiente** dispara una llamada al LLM. El LLM devuelve `FRAUD` o `NO_FRAUD` con razones; el backend valida el resultado. Si la llamada falla, el pedido queda retenido para reintento. Un `FRAUD` abre un ticket; solo una persona bloquea o libera definitivamente.
 

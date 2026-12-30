@@ -33,6 +33,12 @@ categoryNames = {
 def insertCompanies(connection):
     companies = []
     for index, (name, countryCode, industry, categories) in enumerate(companyDefinitions, 1):
+        for category in categories:
+            connection.execute(
+                """INSERT INTO industry_categories (industry, category)
+                   VALUES (%s, %s) ON CONFLICT DO NOTHING""",
+                (industry, category),
+            )
         companyId = connection.execute(
             """INSERT INTO companies (name, tax_id, country_code, industry)
                VALUES (%s, %s, %s, %s) RETURNING id""",

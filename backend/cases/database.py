@@ -67,7 +67,9 @@ def getTicket(ticketId):
                       t.order_status AS "orderStatus", t.country_code AS "countryCode",
                       t.channel, t.payment_method AS "paymentMethod",
                       c.full_name AS "clientName", co.name AS "companyName",
-                      e.signals, e.explanation, e.decision, e.decision_source AS "decisionSource"
+                      e.signals, e.evidence_codes AS "evidenceCodes", e.explanation,
+                      e.decision, e.decision_source AS "decisionSource",
+                      e.rule_version AS "ruleVersion", e.prompt_version AS "promptVersion"
                FROM tickets tk
                JOIN transactions t ON t.id = tk.transaction_id
                JOIN clients c ON c.id = t.client_id

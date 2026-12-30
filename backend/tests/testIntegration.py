@@ -64,6 +64,7 @@ def testFullFraudFlowWithPostgres(monkeypatch):
         assert normalResponse.status_code == 201
         assert normalResponse.json()["decision"] == "NO_FRAUD"
         assert normalResponse.json()["decisionSource"] == "RULES"
+        assert normalResponse.json()["ruleVersion"] == "rules-v1"
         assert normalResponse.json()["ticketId"] is None
         repeatedNormal = screeningClient.post("/transactions", json=normalOrder)
         assert repeatedNormal.json()["id"] == normalResponse.json()["id"]
@@ -79,6 +80,8 @@ def testFullFraudFlowWithPostgres(monkeypatch):
         fraud = fraudResponse.json()
         assert fraud["decision"] == "FRAUD"
         assert fraud["decisionSource"] == "LLM"
+        assert fraud["promptVersion"] == "screen-v1"
+        assert "UNUSUAL_AMOUNT" in fraud["evidenceCodes"]
         assert float(fraud["amount"]) == 9400
         assert fraud["ticketId"] is not None
 

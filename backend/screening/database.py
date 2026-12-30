@@ -105,7 +105,9 @@ def getOrder(transactionId):
                       t.occurred_at AS "occurredAt", t.order_status AS "orderStatus",
                       t.source, e.id AS "evaluationId", e.status AS "evaluationStatus",
                       e.decision, e.decision_source AS "decisionSource", e.signals,
-                      e.explanation, e.model_name AS "modelName", e.error_message AS "errorMessage",
+                      e.explanation, e.evidence_codes AS "evidenceCodes",
+                      e.model_name AS "modelName", e.rule_version AS "ruleVersion",
+                      e.prompt_version AS "promptVersion", e.error_message AS "errorMessage",
                       e.updated_at AS "evaluationUpdatedAt",
                       tk.id AS "ticketId"
                FROM transactions t
@@ -168,6 +170,13 @@ def getContext(order):
                WHERE t.client_id = %s AND t.source = 'HISTORICAL' AND t.occurred_at < %s""",
             (order["clientId"], order["occurredAt"]),
         ).fetchall()
+        industryCategories = connection.execute(
+            """SELECT ic.category FROM industry_categories ic
+               JOIN companies co ON co.industry = ic.industry
+               JOIN clients c ON c.company_id = co.id
+               WHERE c.id = %s""",
+            (order["clientId"],),
+        ).fetchall()
         recentCount = connection.execute(
             """SELECT count(*) AS total FROM transactions
                WHERE client_id = %s AND source = 'LIVE' AND id <> %s
@@ -185,6 +194,7 @@ def getContext(order):
         "countries": sorted({row["countryCode"] for row in history}),
         "devices": sorted({row["deviceId"] for row in history if row["deviceId"]}),
         "categories": sorted({row["category"] for row in categories}),
+        "industryCategories": sorted({row["category"] for row in industryCategories}),
         "recentCount": recentCount,
         "clientAgeDays": (order["occurredAt"] - client["createdAt"]).days,
     }
@@ -204,16 +214,21 @@ def claimEvaluation(transactionId):
     return claimed is not None
 
 
-def completeEvaluation(transactionId, decision, source, signals, explanation, modelName):
+def completeEvaluation(transactionId, decision, source, signals, explanation, modelName, evidenceCodes=None):
     orderStatus = "HELD_FOR_REVIEW" if decision == "FRAUD" else "NORMAL"
+    promptVersion = "screen-v1" if source == "LLM" else None
     with connectDb() as connection:
         connection.execute(
             """UPDATE fraud_evaluations
                SET status = 'COMPLETED', decision = %s, decision_source = %s,
-                   signals = %s, explanation = %s, model_name = %s,
+                   signals = %s, evidence_codes = %s, explanation = %s, model_name = %s,
+                   prompt_version = %s,
                    error_message = NULL, attempt_count = attempt_count + 1, updated_at = now()
                WHERE transaction_id = %s AND status <> 'COMPLETED'""",
-            (decision, source, Jsonb(signals), explanation, modelName, transactionId),
+            (
+                decision, source, Jsonb(signals), Jsonb(evidenceCodes or []),
+                explanation, modelName, promptVersion, transactionId,
+            ),
         )
         connection.execute(
             "UPDATE transactions SET order_status = %s WHERE id = %s",

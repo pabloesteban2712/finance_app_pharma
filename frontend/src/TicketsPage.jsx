@@ -66,6 +66,7 @@ export default function TicketsPage({ tickets, actor, busy, runAction }) {
             <h4>Por qué se señaló</h4>
             <p className="explanation">{selected.explanation}</p>
             <div className="signalList">{selected.signals.map(function renderSignal(signal) { return <span key={signal.code} title={signal.description}>{signal.code}</span>; })}</div>
+            <p className="muted">Señales citadas: {selected.evidenceCodes?.join(', ') || '—'} · Versión: {selected.promptVersion || selected.ruleVersion}</p>
 
             {selected.requests.length > 0 && <><h4>Consultas</h4>{selected.requests.map(function renderRequest(item) {
               return <div className="requestBox" key={item.id}><strong>{departmentNames[item.toDepartment]}</strong><p>{item.question}</p><small>{item.answer || 'Pendiente de respuesta'}</small></div>;
