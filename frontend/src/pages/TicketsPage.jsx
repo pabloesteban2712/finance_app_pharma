@@ -79,9 +79,9 @@ export default function TicketsPage({ tickets, actor, busy, runAction, openTrans
               <select value={targetDepartment} onChange={function changeDepartment(event) { setTargetDepartment(event.target.value); }}><option value="CUSTOMER_CARE">Atención al Cliente</option><option value="COMPLIANCE">Compliance</option></select>
               <textarea value={question} onChange={function changeQuestion(event) { setQuestion(event.target.value); }} rows="3" />
               <button disabled={busy} className="secondaryButton" onClick={function refer() { perform('refer', { targetDepartment, question }); }}>Enviar consulta</button>
-              <h4>Decisión final</h4>
+              <h4>Finalizar ticket</h4>
               <textarea value={note} onChange={function changeNote(event) { setNote(event.target.value); }} rows="3" />
-              <div className="formActions"><button disabled={busy} className="dangerButton" onClick={function confirm() { perform('resolve', { resolution: 'CONFIRMED_FRAUD', note }); }}>Confirmar fraude</button><button disabled={busy} className="secondaryButton" onClick={function release() { perform('resolve', { resolution: 'FALSE_ALARM', note }); }}>Liberar pedido</button></div>
+              <div className="formActions"><button disabled={busy} className="dangerButton" onClick={function confirm() { perform('resolve', { resolution: 'CONFIRMED_FRAUD', note }); }}>Marcar como fraude y cerrar</button><button disabled={busy} className="secondaryButton" onClick={function release() { perform('resolve', { resolution: 'FALSE_ALARM', note }); }}>Marcar como falsa alarma</button></div>
             </div>}
             {canRespond && <div className="actionBlock">
               <h4>Respuesta del departamento</h4>
