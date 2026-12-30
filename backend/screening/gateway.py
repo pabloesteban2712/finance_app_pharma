@@ -1,0 +1,112 @@
+"""Vercel AI Gateway adapter. A mock is available only for local demos/tests."""
+
+import json
+import os
+
+import httpx
+
+
+class GatewayError(Exception):
+    pass
+
+
+def mockDecision(signals):
+    codes = {signal["code"] for signal in signals}
+    fraudCodes = {"NEW_COUNTRY", "UNUSUAL_AMOUNT", "ORDER_BURST", "RECENT_CLIENT_HIGH_VALUE"}
+    decision = "FRAUD" if codes & fraudCodes else "NO_FRAUD"
+    details = []
+    for signal in signals:
+        detail = signal.get("description", signal["code"])
+        if signal.get("observed") is not None:
+            detail += f" Valor observado: {signal['observed']}."
+        if signal.get("baseline") is not None:
+            detail += f" Referencia: {signal['baseline']}."
+        details.append(detail)
+    prefix = "Se recomienda revisión humana. " if decision == "FRAUD" else "No se recomienda abrir un ticket. "
+    explanation = prefix + " ".join(details)
+    return {"decision": decision, "explanation": explanation, "evidenceCodes": sorted(codes), "modelName": "demo-mock"}
+
+
+def evaluateWithLlm(order, signals):
+    if os.environ.get("DEMO_LLM_MODE") == "mock":
+        return mockDecision(signals)
+
+    apiKey = os.environ.get("AI_GATEWAY_API_KEY")
+    if not apiKey:
+        raise GatewayError("Falta AI_GATEWAY_API_KEY")
+
+    modelName = os.environ.get("AI_GATEWAY_MODEL", "openai/gpt-4o-mini")
+    compactOrder = {
+        "amount": str(order["amount"]),
+        "currency": "EUR",
+        "channel": order["channel"],
+        "paymentMethod": order["paymentMethod"],
+        "countryCode": order["countryCode"],
+        "categories": order["categories"],
+    }
+    systemMessage = (
+        "Eres un agente de cribado de fraude de pedidos B2B. Responde solo JSON con "
+        "decision (FRAUD o NO_FRAUD), explanation (español, breve y verificable), "
+        "y evidenceCodes (lista de códigos de señales proporcionados). "
+        "Usa solo los datos recibidos. Una alerta no bloquea el pedido; una persona decide al final."
+    )
+    payload = {
+        "model": modelName,
+        "temperature": 0,
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {
+                "name": "fraud_screening",
+                "strict": True,
+                "schema": {
+                    "type": "object",
+                    "properties": {
+                        "decision": {"type": "string", "enum": ["FRAUD", "NO_FRAUD"]},
+                        "explanation": {"type": "string"},
+                        "evidenceCodes": {"type": "array", "items": {"type": "string"}},
+                    },
+                    "required": ["decision", "explanation", "evidenceCodes"],
+                    "additionalProperties": False,
+                },
+            },
+        },
+        "messages": [
+            {"role": "system", "content": systemMessage},
+            {"role": "user", "content": json.dumps({"order": compactOrder, "signals": signals}, ensure_ascii=False)},
+        ],
+    }
+    try:
+        response = httpx.post(
+            "https://ai-gateway.vercel.sh/v1/chat/completions",
+            headers={"Authorization": f"Bearer {apiKey}"},
+            json=payload,
+            timeout=20,
+        )
+        response.raise_for_status()
+        content = response.json()["choices"][0]["message"]["content"]
+        result = json.loads(content)
+    except (httpx.HTTPError, KeyError, IndexError, TypeError, json.JSONDecodeError) as error:
+        raise GatewayError(f"El proveedor no devolvió una evaluación válida: {type(error).__name__}") from error
+
+    decision = result.get("decision")
+    explanation = result.get("explanation")
+    evidenceCodes = result.get("evidenceCodes")
+    validCodes = {signal["code"] for signal in signals}
+    if decision not in ("FRAUD", "NO_FRAUD"):
+        raise GatewayError("El proveedor devolvió una decisión desconocida")
+    if not isinstance(explanation, str) or not explanation.strip():
+        raise GatewayError("El proveedor no devolvió una explicación")
+    if (
+        not isinstance(evidenceCodes, list)
+        or not evidenceCodes
+        or not all(isinstance(code, str) for code in evidenceCodes)
+        or not set(evidenceCodes) <= validCodes
+    ):
+        raise GatewayError("El proveedor citó señales inexistentes")
+
+    return {
+        "decision": decision,
+        "explanation": explanation.strip(),
+        "evidenceCodes": evidenceCodes,
+        "modelName": modelName,
+    }

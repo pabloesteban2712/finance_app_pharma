@@ -1,0 +1,60 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: insud
+      POSTGRES_USER: insud
+      POSTGRES_PASSWORD: insud
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U insud -d insud"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  cases:
+    build: ./backend
+    command: uvicorn cases.main:app --host 0.0.0.0 --port 8001
+    environment:
+      DATABASE_URL: postgresql://insud:insud@db:5432/insud
+      FRONTEND_ORIGIN: http://localhost:5173
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-dev-internal-token-change-me}
+    ports:
+      - "127.0.0.1:8001:8001"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  screening:
+    build: ./backend
+    command: uvicorn screening.main:app --host 0.0.0.0 --port 8000
+    environment:
+      DATABASE_URL: postgresql://insud:insud@db:5432/insud
+      CASES_URL: http://cases:8001
+      FRONTEND_ORIGIN: http://localhost:5173
+      AI_GATEWAY_API_KEY: ${AI_GATEWAY_API_KEY:-}
+      AI_GATEWAY_MODEL: ${AI_GATEWAY_MODEL:-openai/gpt-4o-mini}
+      DEMO_LLM_MODE: ${DEMO_LLM_MODE:-live}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-dev-internal-token-change-me}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      cases:
+        condition: service_started
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      - screening
+      - cases
+
+volumes:
+  postgres_data:

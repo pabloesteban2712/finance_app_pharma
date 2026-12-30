@@ -1,0 +1,15 @@
+.env
+.venv/
+.uv-cache/
+.uv-python/
+.pgdata/
+.pglog
+__pycache__/
+.pytest_cache/
+*.pyc
+frontend/node_modules/
+frontend/dist/
+frontend/*preview.png
+Finance Product Developer - Business Case (1).pdf
+coverage/
+.coverage

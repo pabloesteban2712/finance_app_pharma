@@ -1,0 +1,87 @@
+# INSUD PHARMA — control de fraude en pedidos
+
+Primera versión funcional del caso técnico. Un pedido nuevo se compara con 1000 transacciones históricas sintéticas. Si no presenta señales y el historial es suficiente, se registra `NO_FRAUD` por reglas. **Una sola señal** o falta de historial lo envía a un LLM mediante Vercel AI Gateway. Un resultado `FRAUD` abre un ticket; la decisión final de bloquear o liberar siempre la toma una persona.
+
+## Arranque rápido con Docker
+
+Requisitos: Docker Compose y una clave de Vercel AI Gateway para usar el LLM real.
+
+1. Copiar `.env.example` a `.env` en la raíz y poner `AI_GATEWAY_API_KEY`. La clave no debe entrar en Git. El modelo puede cambiarse con `AI_GATEWAY_MODEL`.
+2. Ejecutar `docker compose up --build`.
+3. En otra terminal, ejecutar `docker compose exec screening python seed.py` una vez. Repetirlo es seguro: no duplica el historial.
+4. Abrir [la aplicación](http://localhost:5173). Las APIs y sus contratos OpenAPI están en [screening](http://localhost:8000/docs) y [cases](http://localhost:8001/docs).
+
+Para probar el recorrido sin una clave, poner `DEMO_LLM_MODE=mock` en `.env` y reiniciar los servicios. **Ese modo está etiquetado como simulado en la interfaz; no es una evaluación de IA real.** El modo normal es `live` y usa el gateway.
+
+Las tablas se crean desde `backend/schema.sql` al iniciar PostgreSQL con un volumen nuevo. `seed.py` carga los datos aparte para que el resultado sea verificable y repetible.
+
+## Arranque sin Docker
+
+Se necesita PostgreSQL local y una base vacía. Aplicar `backend/schema.sql` con `psql`, por ejemplo `psql -d insud -v ON_ERROR_STOP=1 -f backend/schema.sql`. Definir `DATABASE_URL` con la conexión correspondiente.
+
+Crear un entorno Python, instalar `backend/requirements.txt` y ejecutar `python backend/seed.py`. Después, desde `backend/`, iniciar en dos terminales:
+
+```text
+python -m uvicorn cases.main:app --host 127.0.0.1 --port 8001
+python -m uvicorn screening.main:app --host 127.0.0.1 --port 8000
+```
+
+Definir también `CASES_URL=http://127.0.0.1:8001`, `AI_GATEWAY_API_KEY` y, si se cambia, el mismo `INTERNAL_SERVICE_TOKEN` en ambos procesos. Para una prueba local sin clave, definir `DEMO_LLM_MODE=mock` **solo** en `screening`. En `frontend/`, ejecutar `npm ci` y `npm run dev`, y abrir `http://localhost:5173`.
+
+## Demostración de extremo a extremo
+
+En «Nuevo pedido», usar primero «Habitual»: el cliente de Madrid compra 300 EUR con país, dispositivo y producto habituales. No hay señales; se guarda `NO_FRAUD` con fuente `RULES` y no se abre ticket.
+
+Después usar «Importe 9.400 €». El importe genera `UNUSUAL_AMOUNT` y se envía al LLM. Con `DEMO_LLM_MODE=mock` se obtiene `FRAUD` de forma reproducible. El pedido queda retenido y aparece un ticket. En «Tickets», Ana (Fraud Operations) lo toma y pregunta a Atención al Cliente. Cambiar el perfil de demostración a Bruno, tomar la consulta, responder que el cliente no reconoce el pedido y devolverla. Volver a Ana y confirmar fraude. «Indicadores» mostrará el importe bloqueado y el ticket resuelto. Con un LLM real, el resultado dependerá de su respuesta; las señales y la explicación quedan visibles para revisarlo.
+
+Otros casos preparados: país nuevo, dispositivo nuevo, categoría nueva, cliente reciente y una ráfaga de tres pedidos. El formulario es editable. Empresa y cliente se eligen del seed y el backend verifica su relación. El importe se calcula desde los artículos, no desde un campo libre.
+
+## Arquitectura
+
+Se usan **dos microservicios FastAPI** y un frontend React con Vite:
+
+- `screening` recibe pedidos, calcula señales, llama al gateway cuando corresponde y guarda evaluaciones.
+- `cases` crea y mueve tickets, comprueba los permisos de cada transición y calcula indicadores.
+- PostgreSQL contiene las cinco tablas originales ampliadas, evaluaciones, usuarios internos, tickets, consultas, eventos y la vista `live_transaction_facts`.
+
+`screening` llama a `cases` por HTTP para crear un ticket después de un `FRAUD`. La petición interna lleva un token compartido. Si el servicio de casos falla, la evaluación y la retención del pedido permanecen guardadas; `POST /transactions/{id}/sync-ticket` permite reintentar sin duplicar el ticket. Para la primera versión se comparte una base PostgreSQL: conserva claves foráneas entre servicios, a costa de acoplamiento. La separación futura requeriría eventos, proyecciones y reintentos automáticos. Más detalle en [la arquitectura](development/architecture-draft.md) y [el flujo](development/flow.md).
+
+El historial sintético se carga por un comando separado. No se trata como pedidos que llegan en vivo y no provoca 1000 llamadas al LLM. Para comparar patrones se usan pedidos históricos anteriores al nuevo; la señal de ráfaga cuenta también intentos recientes en vivo. El seed está marcado como `HISTORICAL` y se excluye de los indicadores operativos.
+
+## Por qué estas dependencias
+
+- **FastAPI y React:** exigidos por el caso. Vite permite un frontend pequeño y rápido de arrancar.
+- **PostgreSQL:** exigido por el caso; sus claves, restricciones, índices y transacciones protegen el flujo de tickets.
+- **psycopg con SQL explícito:** el enunciado aporta SQL y da prioridad al modelo de datos. Para este tamaño, las consultas visibles resultan más fáciles de defender que añadir un ORM y sus convenciones. Las consultas reciben parámetros, nunca valores concatenados.
+- **httpx:** una dependencia ligera para la llamada HTTP entre servicios y a Vercel AI Gateway; no se necesita un framework de agentes para un cribado de un paso.
+- **pytest:** pruebas de señales, errores de gateway y recorrido completo con PostgreSQL. La configuración admite nombres de pruebas en `camelCase`, como el resto de funciones y variables del proyecto.
+
+El gateway admite el endpoint compatible con Chat Completions en `https://ai-gateway.vercel.sh/v1` y claves `AI_GATEWAY_API_KEY`; el modelo inicial configurable es `openai/gpt-4o-mini`. Véanse la [guía Python de Vercel](https://vercel.com/docs/ai-gateway/sdks-and-apis/python) y la [ficha del modelo](https://vercel.com/ai-gateway/models/openai/gpt-4o-mini).
+
+## Datos, decisiones y seguridad
+
+El esquema mantiene sin renombrar ni quitar columnas de `companies`, `clients`, `products`, `transactions` y `transaction_items`. Añade `fraud_evaluations`, `internal_users`, `tickets`, `ticket_requests` y `ticket_events`. Las evaluaciones y los tickets son únicos por transacción. Las líneas de pedido tienen claves foráneas y unicidad de producto; el backend calcula el total desde cantidad y precio. La vista `live_transaction_facts` centraliza los pedidos que cuentan en los paneles.
+
+La política de llamada es deliberadamente conservadora: **cualquier señal** envía el pedido al LLM. En esta versión se comprueban país y dispositivo nuevos, importe superior a tres veces la mediana del cliente, dos pedidos recientes en diez minutos, categorías nuevas, cliente reciente con importe alto y transferencia, e historial insuficiente. Los umbrales son de demostración, no están calibrados con fraude real. Un `NO_FRAUD` automático puede ser un falso negativo; por eso se guardan las señales comprobadas y convendría auditar una muestra de estos pedidos al llevarlo a producción.
+
+Si falta la clave, falla el proveedor o la respuesta no es válida, el pedido queda retenido para reintento; nunca se convierte en `NO_FRAUD` por defecto. El LLM no bloquea ni libera definitivamente. `cases` comprueba rol, departamento, estado y persona asignada antes de cada acción. Los cambios de ticket, pedido e historial se guardan en una transacción PostgreSQL.
+
+La selección de perfil en la interfaz **es solo una simulación local**. Permite mostrar las diferencias entre lector, revisor de Fraude, Atención al Cliente, Compliance y administrador, pero no autentica a una persona: alguien podría elegir otro perfil. Por ello no debe desplegarse como control de acceso real. Se usan datos personales ficticios y la clave del gateway queda fuera de Git. El SSO, el entrenamiento de modelos, correo/chat y el endurecimiento de producción están fuera del alcance indicado.
+
+## Indicadores
+
+Los paneles operativos cuentan solo transacciones `LIVE`:
+
+- **Porcentaje señalado:** evaluaciones `FRAUD` / transacciones nuevas evaluadas. Los casos con evaluación pendiente deben mostrarse aparte si se usa la métrica para operación diaria.
+- **Importe retenido:** suma de pedidos `HELD_FOR_REVIEW`; **importe bloqueado:** suma de pedidos `BLOCKED`, siempre en EUR en la demo.
+- **Porcentaje de falsas alarmas:** tickets cerrados como `FALSE_ALARM` / tickets resueltos.
+- **Tiempo de resolución:** promedio de `resolved_at - created_at` en tickets resueltos.
+- **Desgloses:** volumen e importe por día, país, canal, empresa, cliente, categoría y producto. Un pedido con varios productos cuenta una vez en cada producto que contiene; el importe de producto usa sus líneas, no todo el pedido.
+
+KPI de **calidad de datos** a vigilar: porcentaje de pedidos con líneas, coincidencia entre total y suma de líneas, clientes con empresa válida, dispositivos informados, pedidos duplicados rechazados y evaluaciones pendientes de reintento. KPI de **adopción**: porcentaje de tickets tomados, tiempo hasta la primera acción, porcentaje resuelto dentro del día, consultas respondidas y uso de los paneles por departamento. Estos KPI están definidos para el seguimiento futuro; no todos tienen gráfico en la primera versión.
+
+## Pruebas y estado
+
+Desde `backend/`, ejecutar `pytest -q`. Las pruebas unitarias no requieren base ni clave. Para incluir la prueba de integración, definir `TEST_DATABASE_URL` apuntando a una base PostgreSQL **de pruebas** en la que se pueda crear un esquema temporal. La prueba crea un esquema con nombre único y lo elimina al terminar; no modifica tablas de otros esquemas. Con una base local PostgreSQL real se han ejecutado **9 pruebas correctas**. Desde `frontend/`, `npm run build` compila la interfaz. También se recorrió el caso completo en la interfaz local con el modo LLM simulado.
+
+Limitaciones más importantes para una siguiente iteración: autenticación real; reintento automático de sincronización de tickets; verificación de importes también en la base de datos; migraciones versionadas; evaluación con clave real del gateway; pruebas de carga y de fallos entre servicios; calibración de señales con datos etiquetados. El PDF recibido menciona datos de ejemplo, pero no traía ficheros de seed adjuntos; por eso se generaron los 1000 pedidos sintéticos.
