@@ -1,0 +1,12 @@
+[workflow]
+spec = "spec.md"
+instructions = "AGENTS.md"
+order = ["implementador", "revisor", "implementador"]
+
+[roles.implementador]
+section = "Implementador"
+edits_files = true
+
+[roles.revisor]
+section = "Revisor"
+edits_files = false
