@@ -39,4 +39,4 @@ Los desgloses permiten vigilar la concentración de exposición. Si 8.000 € de
 
 Un fraude puede parecer normal y no activar señales. El LLM también puede equivocarse. Si el proveedor falla, el pedido queda retenido para reintento.
 
-Los datos de la demo son sintéticos. Sirven para probar el circuito, pero no permiten estimar pérdidas, ahorro o precisión real. Para medir el impacto harían falta fraude confirmado, cobros, impagos, recuperaciones, margen y coste de revisión.
+Los datos de la demo están generados para la demostración. Sirven para probar el circuito, pero no permiten estimar pérdidas, ahorro o precisión real. Para medir el impacto harían falta fraude confirmado, cobros, impagos, recuperaciones, margen y coste de revisión.
