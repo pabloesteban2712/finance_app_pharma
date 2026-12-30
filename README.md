@@ -33,8 +33,8 @@ Elegimos microservicios porque separan dos responsabilidades de negocio diferent
 
 En la demo, `screening` se comunica con `cases` mediante HTTP interno y ambos comparten PostgreSQL. Esta decisión reduce la complejidad de despliegue y permite conservar las relaciones y claves foráneas visibles en una prueba técnica.
 
-En producción, cada microservicio debería ser dueño de su propia base de datos. `screening` publicaría un evento `FraudDetected` en Kafka, RabbitMQ u otra broker similar; `cases` consumiría el evento y crearía el ticket en su propia base. 
-El broker permitiría reintentos y desacoplaría los servicios. 
+En producción, cada microservicio debería ser dueño de su propia base de datos. `screening` publicaría un evento `FraudDetected` en Kafka, RabbitMQ u otro broker similar; `cases` consumiría el evento y crearía el ticket en su propia base.
+El broker permitiría reintentos y desacoplaría los servicios.
 No lo implementamos aquí porque el contexto es una demo pequeña y añadir un broker no mejora el recorrido que se evalúa.
 
 ## Diseño del código
