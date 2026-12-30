@@ -73,7 +73,7 @@ export default function TicketsPage({ tickets, actor, busy, runAction, openTrans
               return <div className="requestBox" key={item.id}><strong>{departmentNames[item.toDepartment]}</strong><p>{item.question}</p><small>{item.answer || 'Pendiente de respuesta'}</small></div>;
             })}</>}
 
-            {canClaim && <button disabled={busy} className="primaryButton" onClick={function claim() { perform('claim'); }}>Tomar ticket</button>}
+            {canClaim && <button disabled={busy} className="primaryButton" onClick={function claim() { perform('claim'); }}>Gestionar ticket</button>}
             {canReview && <div className="actionBlock">
               <h4>Consultar a otro departamento</h4>
               <select value={targetDepartment} onChange={function changeDepartment(event) { setTargetDepartment(event.target.value); }}><option value="CUSTOMER_CARE">Atención al Cliente</option><option value="COMPLIANCE">Compliance</option></select>
