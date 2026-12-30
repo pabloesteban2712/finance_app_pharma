@@ -37,6 +37,12 @@ En producción, cada microservicio debería ser dueño de su propia base de dato
 El broker permitiría reintentos y desacoplaría los servicios.
 No lo implementamos aquí porque el contexto es una demo pequeña y añadir un broker no mejora el recorrido que se evalúa.
 
+## Por qué Vercel
+
+Vercel simplifica el despliegue del frontend y de las APIs, y además ofrece AI Gateway para integrar modelos LLM mediante una interfaz única. Así podemos cambiar de modelo sin modificar la lógica de `screening`.
+
+También facilita la conexión con Neon, una base de datos PostgreSQL gestionada desde el Marketplace de Vercel. Para la demo usamos `openai/gpt-4o-mini` como modelo inicial. En producción se podría elegir otro modelo según el equilibrio necesario entre calidad, coste, latencia y volumen de transacciones.
+
 ## Diseño del código
 
 Aplicamos **Single Responsibility**: cada función, módulo y servicio tiene una responsabilidad concreta. Las reglas de señales, el acceso a datos, el gateway LLM, el workflow de tickets y las rutas HTTP están separados. Evitamos clases de error propias cuando FastAPI puede responder directamente con `HTTPException`.
