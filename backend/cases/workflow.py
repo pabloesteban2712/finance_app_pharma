@@ -57,15 +57,12 @@ def createTicket(transactionId, evaluationId):
 
 def claimTicket(ticketId, actorId):
     with database.connectDb() as connection:
-        actor = requireActor(connection, actorId)
+        requireActor(connection, actorId)
         ticket = requireTicket(connection, ticketId)
         if ticket["status"] not in ("OPEN", "WAITING_ON_DEPARTMENT"):
             raise WorkflowError("El ticket no está en una cola disponible")
         if ticket["currentAssigneeId"]:
             raise WorkflowError("El ticket ya tiene una persona asignada")
-        if actor["role"] != "ADMIN" and actor["department"] != ticket["currentDepartment"]:
-            raise WorkflowError("El ticket pertenece a otro departamento", 403)
-
         nextStatus = "IN_REVIEW" if ticket["status"] == "OPEN" else "WAITING_ON_DEPARTMENT"
         fraudOwnerId = actorId if ticket["status"] == "OPEN" else ticket["fraudOwnerId"]
         connection.execute(
@@ -114,10 +111,7 @@ def requireRespondableTicket(connection, ticketId, actorId, actor):
     ticket = requireTicket(connection, ticketId)
     if ticket["status"] != "WAITING_ON_DEPARTMENT":
         raise WorkflowError("El ticket no espera una respuesta")
-    if actor["role"] != "ADMIN" and (
-        actor["department"] != ticket["currentDepartment"]
-        or ticket["currentAssigneeId"] != actorId
-    ):
+    if actor["role"] != "ADMIN" and ticket["currentAssigneeId"] != actorId:
         raise WorkflowError("Solo el agente asignado puede responder", 403)
     openRequest = database.getOpenRequest(connection, ticketId)
     if not openRequest:
@@ -192,9 +186,7 @@ def resolveTicket(ticketId, actorId, resolution, note):
         ticket = requireTicket(connection, ticketId)
         if ticket["status"] != "IN_REVIEW" or ticket["currentDepartment"] != "FRAUD":
             raise WorkflowError("Solo un ticket en revisión de Fraude puede resolverse")
-        if actor["role"] != "ADMIN" and (
-            actor["department"] != "FRAUD" or ticket["currentAssigneeId"] != actorId
-        ):
+        if actor["role"] != "ADMIN" and ticket["currentAssigneeId"] != actorId:
             raise WorkflowError("Solo el analista asignado puede resolver", 403)
         if resolution not in ("CONFIRMED_FRAUD", "FALSE_ALARM"):
             raise WorkflowError("Resolución no válida", 422)

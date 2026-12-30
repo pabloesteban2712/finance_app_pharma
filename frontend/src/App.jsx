@@ -84,10 +84,10 @@ export default function App() {
           <div className="brandText"><strong>INSUD<span>PHARMA</span></strong><small>CONTROL DE FRAUDE</small></div>
         </div>
         <div className="actorPicker">
-          <label htmlFor="actor">Perfil de demostración</label>
+          <label htmlFor="actor">Rol</label>
           <select id="actor" value={actorId || ''} onChange={changeActor}>
             {actors.map(function renderActor(item) {
-              return <option key={item.id} value={item.id}>{item.displayName} · {item.role}</option>;
+              return <option key={item.id} value={item.id}>{item.displayName}</option>;
             })}
           </select>
         </div>

@@ -16,7 +16,8 @@ def connectDb():
 def getActorRole(actorId):
     with connectDb() as connection:
         actor = connection.execute(
-            "SELECT role FROM internal_users WHERE id = %s AND is_active = TRUE",
+            "SELECT u.role FROM internal_users u WHERE u.id = %s AND u.is_active = TRUE "
+            "AND u.id = (SELECT min(id) FROM internal_users WHERE role = u.role AND is_active = TRUE)",
             (actorId,),
         ).fetchone()
     return actor["role"] if actor else None

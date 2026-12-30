@@ -102,11 +102,9 @@ def insertClients(connection, companies, now):
 
 def insertUsers(connection):
     users = [
-        ("Ana — Fraud Operations", "REVIEWER", "FRAUD"),
-        ("Bruno — Atención al Cliente", "REVIEWER", "CUSTOMER_CARE"),
-        ("Carla — Compliance", "REVIEWER", "COMPLIANCE"),
-        ("Diego — Finanzas", "READER", "FINANCE"),
-        ("Eva — Administración", "ADMIN", "FRAUD"),
+        ("Lector", "READER", "FINANCE"),
+        ("Revisor", "REVIEWER", "FRAUD"),
+        ("Administrador", "ADMIN", "FRAUD"),
     ]
     for displayName, role, department in users:
         connection.execute(

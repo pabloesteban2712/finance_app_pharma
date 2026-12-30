@@ -11,16 +11,23 @@ def connectDb():
 
 def listActors():
     with connectDb() as connection:
-        return connection.execute(
-            'SELECT id, display_name AS "displayName", role, department '
-            'FROM internal_users WHERE is_active = TRUE ORDER BY id'
+        actors = connection.execute(
+            "SELECT DISTINCT ON (role) id, role, department "
+            "FROM internal_users WHERE is_active = TRUE ORDER BY role, id"
         ).fetchall()
+    actorsByRole = {actor["role"]: actor for actor in actors}
+    roleNames = {"READER": "Lector", "REVIEWER": "Revisor", "ADMIN": "Administrador"}
+    return [
+        {**actorsByRole[role], "displayName": roleNames[role]}
+        for role in ("READER", "REVIEWER", "ADMIN") if role in actorsByRole
+    ]
 
 
 def getActor(connection, actorId):
     return connection.execute(
-        'SELECT id, display_name AS "displayName", role, department '
-        'FROM internal_users WHERE id = %s AND is_active = TRUE',
+        'SELECT u.id, u.display_name AS "displayName", u.role, u.department '
+        'FROM internal_users u WHERE u.id = %s AND u.is_active = TRUE '
+        'AND u.id = (SELECT min(id) FROM internal_users WHERE role = u.role AND is_active = TRUE)',
         (actorId,),
     ).fetchone()
 
@@ -87,7 +94,10 @@ def getTicket(ticketId):
             (ticketId,),
         ).fetchall()
         events = connection.execute(
-            """SELECT ev.id, ev.actor_id AS "actorId", u.display_name AS "actorName",
+            """SELECT ev.id, ev.actor_id AS "actorId",
+                      CASE u.role WHEN 'READER' THEN 'Lector'
+                                  WHEN 'REVIEWER' THEN 'Revisor'
+                                  WHEN 'ADMIN' THEN 'Administrador' END AS "actorName",
                       ev.event_type AS "eventType", ev.comment,
                       ev.from_status AS "fromStatus", ev.to_status AS "toStatus",
                       ev.created_at AS "createdAt"

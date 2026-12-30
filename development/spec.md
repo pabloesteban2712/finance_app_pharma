@@ -23,7 +23,7 @@ El plazo operativo comunicado por el usuario es el 31 de diciembre de 2026 a las
 - Entregar un sistema arrancable, repositorio Git con historial, README técnico y una nota breve para Finanzas sin jerga.
 - Los roles internos de lector, revisor y administrador son un extra; no desplazan el recorrido principal.
 
-Si se implementan, separar **rol** de **departamento**: el rol define permisos generales y el departamento define quién puede actuar sobre cada derivación. Un revisor de Atención al Cliente responde consultas; la decisión final del fraude corresponde a Fraud Operations o a un administrador. Comprobar permisos en el backend.
+Si se implementan, separar **rol** de **departamento**: el rol define permisos y el departamento identifica dónde espera el ticket. La demo tiene un único revisor, que puede trabajar consultas de cualquier departamento; la resolución final solo ocurre cuando el ticket vuelve a Fraud Operations. Comprobar permisos en el backend.
 
 ## Interpretaciones iniciales
 
@@ -135,15 +135,15 @@ El ticket separa `status` (etapa), `current_department` (equipo responsable), `c
 | Acción | Estado previo | Actor autorizado | Estado posterior | Registro |
 | --- | --- | --- | --- | --- |
 | Crear ticket por alerta | Sin ticket | Sistema, tras `FRAUD` válido | `OPEN` | Evaluación y evento `CREATED`. |
-| Tomar ticket | `OPEN` | Revisor de Fraud Operations o admin | `IN_REVIEW` | Asignación y evento `CLAIMED`. |
+| Tomar ticket | `OPEN` | Revisor o admin | `IN_REVIEW` | Asignación y evento `CLAIMED`. |
 | Derivar con pregunta | `IN_REVIEW` | Analista asignado o admin | `WAITING_ON_DEPARTMENT` | Destino, pregunta y `REFERRED`. |
-| Tomar consulta | `WAITING_ON_DEPARTMENT` sin agente | Revisor del departamento actual o admin | `WAITING_ON_DEPARTMENT` con agente | Asignación y `CLAIMED_REQUEST`. |
+| Tomar consulta | `WAITING_ON_DEPARTMENT` sin agente | Revisor o admin | `WAITING_ON_DEPARTMENT` con agente | Asignación y `CLAIMED_REQUEST`. |
 | Responder y devolver | `WAITING_ON_DEPARTMENT` | Agente asignado o admin | `IN_REVIEW` | Respuesta, `ANSWERED` y `RETURNED`. |
 | Responder y pasar a otro equipo | `WAITING_ON_DEPARTMENT` | Agente asignado o admin | `WAITING_ON_DEPARTMENT` en nuevo destino | Respuesta, nueva pregunta, `ANSWERED` y `REFERRED`. |
-| Confirmar fraude | `IN_REVIEW` | Analista asignado de Fraude o admin | `RESOLVED` | Nota, `CONFIRMED_FRAUD` y pedido `BLOCKED`. |
-| Cerrar falsa alarma | `IN_REVIEW` | Analista asignado de Fraude o admin | `RESOLVED` | Nota, `FALSE_ALARM` y pedido `RELEASED`. |
+| Confirmar fraude | `IN_REVIEW` en Fraude | Revisor asignado o admin | `RESOLVED` | Nota, `CONFIRMED_FRAUD` y pedido `BLOCKED`. |
+| Cerrar falsa alarma | `IN_REVIEW` en Fraude | Revisor asignado o admin | `RESOLVED` | Nota, `FALSE_ALARM` y pedido `RELEASED`. |
 
-Un ticket resuelto es de solo lectura y no se puede resolver uno pendiente de respuesta. Si dos personas intentan actuar a la vez, se debe aceptar una transición y rechazar la otra. `READER` solo consulta. `REVIEWER` actúa en tickets de su departamento y solo Fraud Operations toma la decisión final de sus tickets. `ADMIN` puede realizar cualquier transición y es el único perfil que crea pedidos, reintenta evaluaciones o sincroniza tickets pendientes. La interfaz muestra las acciones disponibles, pero ambos backend imponen los permisos para las escrituras. Los actores de la demo se seleccionan desde la interfaz: eso permite probar los roles, aunque no constituye autenticación real.
+Un ticket resuelto es de solo lectura y no se puede resolver uno pendiente de respuesta. Si dos personas intentan actuar a la vez, se debe aceptar una transición y rechazar la otra. `READER` solo consulta. `REVIEWER` trabaja tickets de cualquier departamento, pero solo resuelve los que tiene asignados cuando están en revisión de Fraude. `ADMIN` puede realizar cualquier transición válida y es el único rol que crea pedidos, reintenta evaluaciones o sincroniza tickets pendientes. La interfaz muestra exactamente estos tres roles y las acciones disponibles; ambos backend imponen los permisos para las escrituras. El selector no constituye autenticación real.
 
 ## Datos sintéticos y escenarios de prueba
 
@@ -177,6 +177,6 @@ Las pruebas automáticas deben comprobar seed e idempotencia, relación cliente 
 
 - PostgreSQL compartido conserva claves foráneas, pero acopla los servicios. Separar las bases requeriría eventos, proyecciones y contratos de datos entre servicios.
 - No hay reintento automático de `screening` hacia `cases`; el reintento explícito mantiene retenido el pedido mientras no se sincronice.
-- Los perfiles de demostración no autentican personas. Para producción harían falta autenticación y sesiones, además de observabilidad y controles operativos.
+- El selector de roles no autentica personas. Para producción harían falta autenticación y sesiones, además de observabilidad y controles operativos.
 - Los datos sintéticos no calibran umbrales ni permiten medir tasas reales de falsos negativos.
 - La política híbrida pasa cada pedido nuevo por el evaluador, pero solo llama al LLM cuando aparece una señal o falta contexto. Esta interpretación y su posible riesgo de falsos negativos deben explicarse en la defensa.

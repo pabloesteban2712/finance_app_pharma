@@ -37,7 +37,7 @@ export default function TicketsPage({ tickets, actor, busy, runAction }) {
 
   const isAdmin = actor?.role === 'ADMIN';
   const canClaim = selected && !selected.currentAssigneeId && ['OPEN', 'WAITING_ON_DEPARTMENT'].includes(selected.status)
-    && (isAdmin || (actor?.role === 'REVIEWER' && actor.department === selected.currentDepartment));
+    && (isAdmin || actor?.role === 'REVIEWER');
   const canReview = selected?.status === 'IN_REVIEW' && (isAdmin || selected.currentAssigneeId === actor?.id);
   const canRespond = selected?.status === 'WAITING_ON_DEPARTMENT' && (isAdmin || selected.currentAssigneeId === actor?.id);
 

@@ -30,6 +30,11 @@ def testFullFraudFlowWithPostgres(monkeypatch):
         from backend.seed import main as seedHistory
         seedHistory()
         seedHistory()
+        with psycopg.connect(testUrl) as connection:
+            legacyReviewerId = connection.execute(
+                "INSERT INTO internal_users (display_name, role, department) "
+                "VALUES ('Antiguo revisor', 'REVIEWER', 'CUSTOMER_CARE') RETURNING id"
+            ).fetchone()[0]
 
         from backend.cases import workflow
         from backend.cases.main import app as casesApp
@@ -45,10 +50,11 @@ def testFullFraudFlowWithPostgres(monkeypatch):
         screeningClient = TestClient(screeningApp)
         casesClient = TestClient(casesApp)
         actors = casesClient.get("/actors").json()
+        assert [actor["displayName"] for actor in actors] == ["Lector", "Revisor", "Administrador"]
         adminHeaders = {"X-Actor-Id": str(next(actor["id"] for actor in actors if actor["role"] == "ADMIN"))}
-        fraudHeaders = {"X-Actor-Id": str(next(actor["id"] for actor in actors if actor["department"] == "FRAUD" and actor["role"] == "REVIEWER"))}
-        careHeaders = {"X-Actor-Id": str(next(actor["id"] for actor in actors if actor["department"] == "CUSTOMER_CARE"))}
+        reviewerHeaders = {"X-Actor-Id": str(next(actor["id"] for actor in actors if actor["role"] == "REVIEWER"))}
         readerHeaders = {"X-Actor-Id": str(next(actor["id"] for actor in actors if actor["role"] == "READER"))}
+        legacyHeaders = {"X-Actor-Id": str(legacyReviewerId)}
         catalog = screeningClient.get("/catalog").json()
         company = catalog["companies"][0]
         client = next(item for item in catalog["clients"] if item["companyId"] == company["id"])
@@ -64,7 +70,8 @@ def testFullFraudFlowWithPostgres(monkeypatch):
             "items": [{"productId": product["id"], "quantity": 3}],
         }
         assert screeningClient.post("/transactions", json=normalOrder, headers=readerHeaders).status_code == 403
-        assert screeningClient.post("/transactions", json=normalOrder, headers=fraudHeaders).status_code == 403
+        assert screeningClient.post("/transactions", json=normalOrder, headers=reviewerHeaders).status_code == 403
+        assert screeningClient.post("/transactions", json=normalOrder, headers=legacyHeaders).status_code == 401
         normalResponse = screeningClient.post("/transactions", json=normalOrder, headers=adminHeaders)
         assert normalResponse.status_code == 201
         assert normalResponse.json()["decision"] == "NO_FRAUD"
@@ -93,25 +100,26 @@ def testFullFraudFlowWithPostgres(monkeypatch):
         ticketId = fraud["ticketId"]
         assert casesClient.get(f"/tickets/{ticketId}", headers=readerHeaders).status_code == 200
         assert screeningClient.post(f"/transactions/{fraud['id']}/sync-ticket", headers=readerHeaders).status_code == 403
-        assert screeningClient.post(f"/transactions/{fraud['id']}/sync-ticket", headers=fraudHeaders).status_code == 403
+        assert screeningClient.post(f"/transactions/{fraud['id']}/sync-ticket", headers=reviewerHeaders).status_code == 403
         assert casesClient.post(f"/tickets/{ticketId}/claim", headers=readerHeaders).status_code == 403
-        assert casesClient.post(f"/tickets/{ticketId}/claim", headers=careHeaders).status_code == 403
-        assert casesClient.post(f"/tickets/{ticketId}/claim", headers=fraudHeaders).status_code == 200
+        assert casesClient.post(f"/tickets/{ticketId}/claim", headers=legacyHeaders).status_code == 401
+        assert casesClient.post(f"/tickets/{ticketId}/claim", headers=reviewerHeaders).status_code == 200
         assert casesClient.post(
-            f"/tickets/{ticketId}/refer", headers=fraudHeaders,
+            f"/tickets/{ticketId}/refer", headers=reviewerHeaders,
             json={"targetDepartment": "CUSTOMER_CARE", "question": "¿Reconoce el pedido?"},
         ).status_code == 200
-        assert casesClient.post(f"/tickets/{ticketId}/claim", headers=careHeaders).status_code == 200
+        assert casesClient.post(f"/tickets/{ticketId}/claim", headers=reviewerHeaders).status_code == 200
         assert casesClient.post(
-            f"/tickets/{ticketId}/respond", headers=careHeaders,
+            f"/tickets/{ticketId}/respond", headers=reviewerHeaders,
             json={"answer": "El cliente no reconoce el pedido."},
         ).status_code == 200
         resolved = casesClient.post(
-            f"/tickets/{ticketId}/resolve", headers=fraudHeaders,
+            f"/tickets/{ticketId}/resolve", headers=reviewerHeaders,
             json={"resolution": "CONFIRMED_FRAUD", "note": "Cliente no reconoce el pedido."},
         )
         assert resolved.status_code == 200
         assert resolved.json()["status"] == "RESOLVED"
+        assert {event["actorName"] for event in resolved.json()["events"] if event["actorId"]} == {"Revisor"}
         assert screeningClient.get(f"/transactions/{fraud['id']}").json()["orderStatus"] == "BLOCKED"
         dashboard = casesClient.get("/dashboard").json()
         assert dashboard["flaggedCount"] == 1
@@ -137,7 +145,7 @@ def testFullFraudFlowWithPostgres(monkeypatch):
         assert pending["decision"] is None
         assert pending["ticketId"] is None
         assert screeningClient.post(f"/transactions/{pending['id']}/retry", headers=readerHeaders).status_code == 403
-        assert screeningClient.post(f"/transactions/{pending['id']}/retry", headers=fraudHeaders).status_code == 403
+        assert screeningClient.post(f"/transactions/{pending['id']}/retry", headers=reviewerHeaders).status_code == 403
 
         monkeypatch.setattr(screeningModule, "evaluateWithLlm", workingEvaluator)
         retried = screeningClient.post(f"/transactions/{pending['id']}/retry", headers=adminHeaders).json()
@@ -147,7 +155,7 @@ def testFullFraudFlowWithPostgres(monkeypatch):
         assert repeatedFraud["ticketId"] == retried["ticketId"]
         assert casesClient.post(f"/tickets/{retried['ticketId']}/claim", headers=adminHeaders).status_code == 200
         assert casesClient.post(
-            f"/tickets/{retried['ticketId']}/resolve", headers=careHeaders,
+            f"/tickets/{retried['ticketId']}/resolve", headers=reviewerHeaders,
             json={"resolution": "FALSE_ALARM", "note": "El cliente confirma este pedido."},
         ).status_code == 403
         adminResolution = casesClient.post(
@@ -155,6 +163,7 @@ def testFullFraudFlowWithPostgres(monkeypatch):
             json={"resolution": "FALSE_ALARM", "note": "El cliente confirma este pedido."},
         )
         assert adminResolution.status_code == 200
+        assert {event["actorName"] for event in adminResolution.json()["events"] if event["actorId"]} == {"Administrador"}
         assert screeningClient.get(f"/transactions/{retried['id']}").json()["orderStatus"] == "RELEASED"
     finally:
         with psycopg.connect(baseUrl) as connection:
