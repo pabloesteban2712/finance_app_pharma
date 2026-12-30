@@ -6,7 +6,7 @@ Una alerta no confirma fraude. El pedido queda retenido hasta que una persona de
 
 ## Qué significa cada importe
 
-- **Retenido:** pendiente de decisión. Ejemplo: hay 2 pedidos de 300 € y 1 de 1.500 €; el dashboard muestra 1.500 € retenidos mientras se revisan.
+- **Retenido:** pendiente de decisión. Ejemplo: si los 3 pedidos están retenidos, el dashboard muestra 2.100 € retenidos: 300 € + 300 € + 1.500 €.
 - **Bloqueado:** pedido rechazado tras confirmar fraude. Si se confirma el pedido de 1.500 €, pasa a bloqueado.
 - **Liberado:** pedido autorizado para continuar. Si el analista determina que el pedido es legítimo, esos 1.500 € pasan a liberados.
 
