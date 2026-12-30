@@ -1,6 +1,6 @@
 # INSUD PHARMA — control de fraude en pedidos
 
-Primera versión funcional del caso técnico. Un pedido nuevo se compara con 1000 transacciones históricas sintéticas. Si no presenta señales y el historial es suficiente, se registra `NO_FRAUD` por reglas. **Una sola señal** o falta de historial lo envía a un LLM mediante Vercel AI Gateway. Un resultado `FRAUD` abre un ticket; la decisión final de bloquear o liberar siempre la toma una persona.
+Primera versión funcional del caso técnico. Un pedido nuevo se compara con 1000 transacciones históricas sintéticas y siempre se envía al agente LLM mediante Vercel AI Gateway. Las señales sirven para construir el contexto de la evaluación, no sustituyen al LLM. Un resultado `FRAUD` abre un ticket; la decisión final de bloquear o liberar siempre la toma una persona.
 
 ## Despliegue en Vercel
 
@@ -31,7 +31,7 @@ Definir también `CASES_URL=http://127.0.0.1:8001`, `AI_GATEWAY_API_KEY` y el mi
 
 ## Demostración de extremo a extremo
 
-En la pantalla de acceso, entrar como Cliente para simular una compra. El Administrador también puede acceder a «Nuevo pedido». Con los valores iniciales, el cliente de Madrid compra 300 EUR con país, dispositivo y producto habituales. No hay señales; se guarda `NO_FRAUD` con fuente `RULES` y no se abre ticket.
+En la pantalla de acceso, entrar como Cliente para simular una compra. El Administrador también puede acceder a «Nuevo pedido». Con los valores iniciales, el cliente de Madrid compra 300 EUR con país, dispositivo y producto habituales. No hay señales; el agente LLM devuelve `NO_FRAUD` y no se abre ticket.
 
 Después, cambiar «País del pedido» de `ES` a `GB` y enviar otro pedido. Esa señal envía el pedido al LLM. Con `DEMO_LLM_MODE=mock` se obtiene `FRAUD` de forma reproducible. El pedido queda retenido y aparece un ticket. Cada ticket muestra el número de la transacción vinculada y permite abrir su detalle. Cerrar sesión y entrar como Revisor: tomar el ticket, preguntar a Atención al Cliente, tomar la consulta, registrar que el cliente no reconoce el pedido y devolverla. El mismo revisor confirma el fraude. «Indicadores» mostrará el importe bloqueado y el ticket resuelto. Con un LLM real, el resultado dependerá de su respuesta; las señales y la explicación quedan visibles para revisarlo.
 
@@ -41,7 +41,7 @@ También se pueden probar manualmente un dispositivo nuevo, otra categoría o un
 
 Se usan **dos microservicios FastAPI** y un frontend React con Vite:
 
-- `screening` recibe pedidos, calcula señales, llama al gateway cuando corresponde y guarda evaluaciones.
+- `screening` recibe pedidos, calcula señales, llama al agente mediante el gateway para cada transacción y guarda evaluaciones.
 - `cases` crea y mueve tickets, comprueba los permisos de cada transición y calcula indicadores.
 - PostgreSQL contiene las cinco tablas originales ampliadas, evaluaciones, usuarios internos, tickets, consultas, eventos y la vista `live_transaction_facts`.
 
@@ -49,7 +49,18 @@ El `main.py` de la raíz es la entrada común de Vercel: `INSUD_SERVICE` selecci
 
 En `frontend/src`, `pages/` contiene la pantalla de acceso y las cuatro pantallas funcionales, `styles/` separa la base visual y los estilos de cada pantalla, y `components/` reúne las piezas reutilizadas. En cada backend, `models.py` contiene los contratos Pydantic; `main.py` define las rutas.
 
-`screening` llama a `cases` por HTTP para crear un ticket después de un `FRAUD`. La petición interna lleva un token compartido. Si el servicio de casos falla, la evaluación y la retención del pedido permanecen guardadas; `POST /transactions/{id}/sync-ticket` permite reintentar sin duplicar el ticket. Para la primera versión se comparte una base PostgreSQL: conserva claves foráneas entre servicios, a costa de acoplamiento. La separación futura requeriría eventos, proyecciones y reintentos automáticos. Más detalle en [el spec](development/spec.md).
+`screening` llama a `cases` por HTTP para crear un ticket después de un `FRAUD`. La petición interna lleva un token compartido. Si el servicio de casos falla, la evaluación y la retención del pedido permanecen guardadas; `POST /transactions/{id}/sync-ticket` permite reintentar sin duplicar el ticket.
+
+### Propiedad de datos y evolución a eventos
+
+Ahora mismo ambos microservicios comparten PostgreSQL para simplificar la prueba técnica y mantener las claves foráneas visibles. Esto significa que `screening` y `cases` pueden consultar la misma base, aunque cada uno tenga responsabilidades distintas:
+
+- `screening` es responsable de transacciones, señales y evaluaciones.
+- `cases` es responsable de tickets, consultas, estados y eventos de auditoría.
+
+En una arquitectura productiva de mayor tamaño separaríamos la propiedad física de los datos. `screening` tendría su propia base y, al detectar fraude, publicaría un evento `FraudDetected` con el identificador de la transacción y de la evaluación. `cases` consumiría ese evento y crearía el ticket en su propia base. Un broker conservaría el mensaje si `cases` estuviera temporalmente caído y permitiría reintentos sin perder el aviso. No se implementa en esta demo porque añadir Kafka, RabbitMQ o un servicio equivalente complicaría el despliegue sin mejorar el recorrido que se evalúa.
+
+Más detalle en [el spec](development/spec.md).
 
 El historial sintético se carga por un comando separado. No se trata como pedidos que llegan en vivo y no provoca 1000 llamadas al LLM. Para comparar patrones se usan pedidos históricos anteriores al nuevo; la señal de ráfaga cuenta también intentos recientes en vivo. El seed está marcado como `HISTORICAL` y se excluye de los indicadores operativos.
 
@@ -67,7 +78,7 @@ El gateway admite el endpoint compatible con Chat Completions en `https://ai-gat
 
 El esquema mantiene sin renombrar ni quitar columnas de `companies`, `clients`, `products`, `transactions` y `transaction_items`. Añade `industry_categories`, `fraud_evaluations`, `internal_users`, `tickets`, `ticket_requests` y `ticket_events`. Las evaluaciones y los tickets son únicos por transacción. Las líneas de pedido tienen claves foráneas y unicidad de producto; el backend calcula el total desde cantidad y precio. La evaluación guarda la versión de reglas o prompt y los códigos de señales citados. La vista `live_transaction_facts` centraliza los pedidos que cuentan en los paneles.
 
-La política de llamada es deliberadamente conservadora: **cualquier señal** envía el pedido al LLM. En esta versión se comprueban país y dispositivo nuevos, importe superior a tres veces la mediana del cliente, dos pedidos recientes en diez minutos, categorías nuevas o fuera del perfil del sector, cliente reciente con importe alto y transferencia, e historial insuficiente. Los umbrales son de demostración, no están calibrados con fraude real. Un `NO_FRAUD` automático puede ser un falso negativo; por eso se guardan las señales comprobadas y convendría auditar una muestra de estos pedidos al llevarlo a producción.
+La política de llamada es deliberadamente conservadora: **toda transacción** se envía al LLM. Antes de la llamada se calculan país y dispositivo nuevos, importe superior a tres veces la mediana del cliente o de la empresa, dos pedidos recientes en diez minutos, categorías nuevas o fuera del perfil del sector, cliente reciente con importe alto y transferencia, e historial insuficiente. Los umbrales son de demostración, no están calibrados con fraude real. El LLM recibe esas señales junto con el contexto histórico y decide `FRAUD` o `NO_FRAUD`; una señal no es por sí sola un veredicto.
 
 Si falta la clave, falla el proveedor o la respuesta no es válida, el pedido queda retenido para reintento; nunca se convierte en `NO_FRAUD` por defecto. El LLM no bloquea ni libera definitivamente. `cases` comprueba rol, departamento, estado y persona asignada antes de cada acción. Los cambios de ticket, pedido e historial se guardan en una transacción PostgreSQL.
 
