@@ -9,7 +9,6 @@ import httpx
 class GatewayError(Exception):
     pass
 
-
 def mockDecision(signals):
     codes = {signal["code"] for signal in signals}
     fraudCodes = {
@@ -36,7 +35,7 @@ def evaluateWithLlm(order, signals):
     if os.environ.get("DEMO_LLM_MODE") == "mock":
         return mockDecision(signals)
 
-    apiKey = os.environ.get("AI_GATEWAY_API_KEY")
+    apiKey = os.environ.get("AI_GATEWAY_API_KEY", "").strip()
     if not apiKey:
         raise GatewayError("Falta AI_GATEWAY_API_KEY")
 
@@ -91,7 +90,7 @@ def evaluateWithLlm(order, signals):
         content = response.json()["choices"][0]["message"]["content"]
         result = json.loads(content)
     except (httpx.HTTPError, KeyError, IndexError, TypeError, json.JSONDecodeError) as error:
-        raise GatewayError(f"El proveedor no devolvió una evaluación válida: {type(error).__name__}") from error
+        raise GatewayError(f"El proveedor no devolvió una evaluación válida: {type(error).__name__}") from None
 
     decision = result.get("decision")
     explanation = result.get("explanation")

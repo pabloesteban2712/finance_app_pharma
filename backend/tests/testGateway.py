@@ -35,9 +35,10 @@ def testNoKeyIsNotNoFraud(monkeypatch):
 
 def testGatewayValidatesEvidence(monkeypatch):
     monkeypatch.setenv("DEMO_LLM_MODE", "live")
-    monkeypatch.setenv("AI_GATEWAY_API_KEY", "test-only-key")
+    monkeypatch.setenv("AI_GATEWAY_API_KEY", "test-only-key ")
 
     def fakePost(url, headers, json, timeout):
+        assert headers["Authorization"] == "Bearer test-only-key"
         assert json["response_format"]["type"] == "json_schema"
         content = {"decision": "FRAUD", "explanation": "El país es nuevo.", "evidenceCodes": ["NEW_COUNTRY"]}
         return httpx.Response(200, json={"choices": [{"message": {"content": jsonModule.dumps(content)}}]}, request=httpx.Request("POST", url))
