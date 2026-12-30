@@ -31,7 +31,7 @@ Si se implementan, separar **rol** de **departamento**: el rol define permisos g
 - Mientras un ticket esté abierto, la transacción estará marcada como pendiente de decisión. El bloqueo o la liberación definitivos se registran al resolver el ticket.
 - «Falsa alarma» significa un ticket originado por `FRAUD` que una persona cierra liberando la transacción.
 - El PDF dice que se proporcionan datos de ejemplo, pero el archivo recibido no los contiene ni tiene adjuntos incrustados. Si no se recibe otro fichero, crear datos de demostración reproducibles y explicarlo en el README.
-- Para esta demo, generar exactamente 1000 transacciones históricas sintéticas con empresas, clientes y productos existentes. La carga histórica prepara patrones; no entra por el endpoint de pedidos nuevos ni invoca el LLM. Los pedidos de prueba deben pertenecer a una empresa y un cliente de ese conjunto. Ver `development/demo-and-tests.md`.
+- Para esta demo, generar exactamente 1000 transacciones históricas sintéticas con empresas, clientes y productos existentes. La carga histórica prepara patrones; no entra por el endpoint de pedidos nuevos ni invoca el LLM. Los pedidos de prueba deben pertenecer a una empresa y un cliente de ese conjunto.
 - Las cifras monetarias deben conservar la moneda. Si un panel agrega varias monedas, debe separarlas o documentar una conversión; no sumarlas sin más.
 
 ## Arquitectura y organización
@@ -50,6 +50,7 @@ Mantener explícito el contrato entre frontend y backend: rutas, cuerpos, respue
 
 - Funciones con nombres específicos y pasos visibles de arriba abajo. Priorizar código legible frente a trucos o cadenas densas de transformaciones.
 - Una responsabilidad reconocible por función o módulo, sin fragmentar operaciones sencillas en envoltorios vacíos.
+- El código debe entenderse por sus nombres y su estructura, sin comentarios que expliquen pasos evidentes.
 - En Python y JavaScript, usar `camelCase` para funciones y variables según la preferencia del usuario. Mantener `PascalCase` en clases y componentes. Los nombres SQL originales permanecen en `snake_case` porque forman parte del contrato del PDF; también se respetan los nombres exigidos por librerías o formatos externos.
 - Declarar rutas y transiciones del ticket de forma visible. Cada transición comprueba estado actual, actor autorizado y datos necesarios antes de guardar el cambio.
 - Las escrituras que cambian ticket, decisión, transacción e historial deben ser atómicas.
@@ -84,3 +85,98 @@ Aplicar validación de entradas, consultas parametrizadas, control de acciones p
 Priorizar un flujo completo y arrancable. El README debe explicar arranque local, arquitectura, esquema, decisiones, concesiones, pruebas y siguientes pasos. La nota para Finanzas debe decir en media página qué hace el agente, qué riesgo introduce y qué decisiones no toma. Antes de entregar, ejecutar las comprobaciones pertinentes y recorrer el caso completo en la interfaz o API.
 
 El implementador trabaja dentro del alcance asignado. El revisor examina sus cambios de forma independiente, informa de problemas concretos y no modifica código durante la revisión. El implementador corrige los hallazgos aplicables y vuelve a comprobar el flujo afectado.
+
+## Estructura implementada
+
+Hay dos microservicios FastAPI independientes, una aplicación React y una base PostgreSQL compartida. `screening` recibe pedidos, calcula señales, invoca Vercel AI Gateway cuando corresponde y guarda evaluaciones. `cases` gestiona tickets, permisos, decisiones humanas e indicadores. `screening` llama a `cases` por HTTP para crear un ticket después de una evaluación `FRAUD`. La creación es idempotente por transacción. Si esa llamada falla, la evaluación y la retención permanecen guardadas; existe un reintento explícito de sincronización, pero no un trabajador automático.
+
+El `main.py` de la raíz es la entrada de Vercel: la variable `INSUD_SERVICE` selecciona qué aplicación FastAPI arranca en cada proyecto. No actúa como gateway entre servicios. Para desarrollo local, cada servicio se inicia por separado desde la raíz del repositorio.
+
+| Ruta | Responsabilidad |
+| --- | --- |
+| `backend/schema.sql` y `backend/seed.py` | Esquema y carga reproducible de historial. |
+| `backend/screening/main.py` | Modelos y rutas HTTP de pedidos y evaluaciones. |
+| `backend/screening/logic.py` | Señales verificables basadas en historial. |
+| `backend/screening/gateway.py` | Contrato del LLM, llamada externa y validación de respuesta. |
+| `backend/screening/database.py` | Persistencia de pedidos y evaluaciones. |
+| `backend/cases/main.py` | Rutas HTTP de tickets e indicadores. |
+| `backend/cases/workflow.py` | Transiciones y permisos. |
+| `backend/cases/database.py` | Persistencia de tickets y consultas de indicadores. |
+| `backend/tests/` | Pruebas pytest. |
+| `frontend/src/pages/` | Formulario, transacciones, tickets e indicadores. |
+| `frontend/src/components/` | Componentes reutilizados. |
+| `frontend/src/styles/` | Estilos de base y de cada página. |
+
+En Vercel hay tres proyectos del mismo repositorio: `insud-web`, `insud-screening` e `insud-cases`. Los dos backend usan la misma base PostgreSQL de Neon. El frontend consume ambas APIs. Las URL, variables y órdenes de arranque están en el README.
+
+## Entrada, evaluación y estados del pedido
+
+1. El formulario envía una transacción desde WEB, MOBILE, POS o API con empresa, cliente y productos existentes. El backend comprueba que el cliente pertenece a la empresa y calcula el importe desde los artículos; una entrada inválida se rechaza.
+2. El pedido válido se guarda con evaluación `PENDING`. El backend compara país, dispositivo, importe, categorías, frecuencia y perfil del cliente con el historial anterior al pedido. Un país o empresa conocidos por sí solos no bastan para declarar seguro un pedido.
+3. Sin señales y con contexto suficiente, registra `NO_FRAUD` con fuente `RULES` y explicación. Una sola señal o contexto insuficiente envía el caso al LLM.
+4. El backend valida que la salida del LLM contenga `FRAUD` o `NO_FRAUD`, una explicación y códigos de señales existentes. Un `NO_FRAUD` sigue el flujo ordinario sin ticket.
+5. Un `FRAUD` retiene el pedido como `HELD_FOR_REVIEW` y abre un ticket `OPEN`. La alerta no es un bloqueo definitivo.
+6. Si falta la clave, falla la llamada o la respuesta no es válida, el pedido queda retenido con evaluación `PENDING_RETRY`; se muestra para reintento y no se abre ticket de fraude.
+
+Cada pedido nuevo lleva un identificador externo. Repetir la misma petición devuelve el mismo pedido; reutilizar el identificador con otro contenido se rechaza. La base impide duplicar evaluaciones y tickets. Los cambios de ticket y las consultas de indicadores no llaman al LLM.
+
+| Evaluación o resolución | Estado del pedido | Significado |
+| --- | --- | --- |
+| `NO_FRAUD` | Flujo ordinario | No se abre ticket. |
+| `FRAUD` con ticket abierto | `HELD_FOR_REVIEW` | Espera una decisión humana. |
+| `PENDING_RETRY` | `HELD_FOR_REVIEW` | Espera un nuevo intento de evaluación. |
+| `CONFIRMED_FRAUD` | `BLOCKED` | Una persona confirma el fraude. |
+| `FALSE_ALARM` | `RELEASED` | Una persona libera el pedido tras revisar la alerta. |
+
+## Máquina de estados y permisos de tickets
+
+El ticket separa `status` (etapa), `current_department` (equipo responsable), `current_assignee_id` (persona asignada) y `fraud_owner_id` (analista que lo recibe de vuelta). Guarda la resolución final por separado. Todas las transiciones comprueban estado, rol, departamento y asignación en el backend. Las escrituras del ticket, pedido e historial se ejecutan en una transacción PostgreSQL.
+
+| Acción | Estado previo | Actor autorizado | Estado posterior | Registro |
+| --- | --- | --- | --- | --- |
+| Crear ticket por alerta | Sin ticket | Sistema, tras `FRAUD` válido | `OPEN` | Evaluación y evento `CREATED`. |
+| Tomar ticket | `OPEN` | Revisor de Fraud Operations o admin | `IN_REVIEW` | Asignación y evento `CLAIMED`. |
+| Derivar con pregunta | `IN_REVIEW` | Analista asignado o admin | `WAITING_ON_DEPARTMENT` | Destino, pregunta y `REFERRED`. |
+| Tomar consulta | `WAITING_ON_DEPARTMENT` sin agente | Revisor del departamento actual o admin | `WAITING_ON_DEPARTMENT` con agente | Asignación y `CLAIMED_REQUEST`. |
+| Responder y devolver | `WAITING_ON_DEPARTMENT` | Agente asignado o admin | `IN_REVIEW` | Respuesta, `ANSWERED` y `RETURNED`. |
+| Responder y pasar a otro equipo | `WAITING_ON_DEPARTMENT` | Agente asignado o admin | `WAITING_ON_DEPARTMENT` en nuevo destino | Respuesta, nueva pregunta, `ANSWERED` y `REFERRED`. |
+| Confirmar fraude | `IN_REVIEW` | Analista asignado de Fraude o admin | `RESOLVED` | Nota, `CONFIRMED_FRAUD` y pedido `BLOCKED`. |
+| Cerrar falsa alarma | `IN_REVIEW` | Analista asignado de Fraude o admin | `RESOLVED` | Nota, `FALSE_ALARM` y pedido `RELEASED`. |
+
+Un ticket resuelto es de solo lectura y no se puede resolver uno pendiente de respuesta. Si dos personas intentan actuar a la vez, se debe aceptar una transición y rechazar la otra. `READER` solo consulta. `REVIEWER` actúa en su departamento y solo Fraud Operations toma la decisión final de sus tickets. `ADMIN` puede realizar cualquier transición. La interfaz muestra las acciones disponibles, pero el backend impone los permisos. Los actores de la demo se seleccionan desde la interfaz: eso permite probar los roles, aunque no constituye autenticación real.
+
+## Datos sintéticos y escenarios de prueba
+
+El seed genera 10 empresas, 50 clientes, 40 productos y exactamente 1000 transacciones históricas con sus artículos. Es repetible y no duplica filas. El historial es anterior a los pedidos de la demo y tiene clientes con distintos países, dispositivos, categorías, importes y frecuencia. Los importes se calculan como cantidad por precio. Las transacciones históricas no pasan por el endpoint de pedidos nuevos ni invocan el LLM. La vista `live_transaction_facts` las excluye de los indicadores operativos.
+
+Los patrones habituales se calculan con historial anterior al pedido; las alertas nuevas no deben contaminar esa referencia. La señal de ráfaga sí considera intentos recientes en vivo. `industry_categories` define categorías de referencia para cada sector.
+
+El formulario permite editar empresa, cliente, artículos, cantidades, canal, método de pago, país y dispositivo. Prepara estos escenarios para comprobar las decisiones:
+
+| Escenario | Cambio principal | Comprobación |
+| --- | --- | --- |
+| Habitual | País, dispositivo, importe y productos conocidos | Cero señales y `NO_FRAUD` por reglas. |
+| País nuevo | País nunca usado por el cliente | Una señal envía al LLM. |
+| Dispositivo nuevo | Identificador nunca usado | Una señal envía al LLM. |
+| Importe inusual | Pedido de 9.400 EUR | Señal de importe; posible ticket. |
+| Categoría nueva | Producto fuera del historial | Una señal envía al LLM. |
+| Cliente reciente | Pedido alto por transferencia | Señal contextual y llamada al LLM. |
+| Ráfaga | Tres pedidos próximos | Se activa la señal de frecuencia. |
+
+Recorrido de demostración: un pedido habitual de 300 EUR termina en `NO_FRAUD` sin ticket. Después, uno de 9.400 EUR activa señales; con el LLM simulado devuelve `FRAUD` y abre un ticket. Un analista de Fraud Operations lo toma, consulta a Customer Care, recibe que el cliente no reconoce el pedido y confirma el fraude. El pedido queda `BLOCKED`; el panel incluye el importe y el ticket resuelto. La respuesta del LLM real puede variar.
+
+## Persistencia, indicadores y pruebas
+
+Además de las cinco tablas originales, `fraud_evaluations` guarda estado, resultado, señales, fuente, explicación, versiones y error técnico; `tickets` guarda propiedad y resolución; `ticket_requests` guarda preguntas y respuestas; `ticket_events` conserva autor, acción, fecha y comentario. Las claves foráneas, restricciones, índices y consultas parametrizadas protegen la integridad.
+
+La vista `live_transaction_facts` sirve como base común para volumen, importe y porcentaje señalado por día, país, canal, empresa y cliente. Los desgloses por categoría y producto unen esa vista a los artículos. Los tickets aportan cifras de abiertos por departamento, tiempo de resolución y falsas alarmas. No se suman monedas diferentes sin separarlas o convertirlas de forma documentada.
+
+Las pruebas automáticas deben comprobar seed e idempotencia, relación cliente empresa, señales individuales, regla de una sola señal, contrato y fallo del LLM, permisos y transiciones, historial, importes y cifras principales. La prueba de integración usa PostgreSQL y un LLM simulado para ser repetible: crea un pedido habitual, una alerta, un ticket, una derivación, una respuesta y una resolución. La compilación de Vite verifica el frontend. La integración con el proveedor real se comprueba por separado cuando hay clave y red.
+
+## Límites de esta versión
+
+- PostgreSQL compartido conserva claves foráneas, pero acopla los servicios. Separar las bases requeriría eventos, proyecciones y contratos de datos entre servicios.
+- No hay reintento automático de `screening` hacia `cases`; el reintento explícito mantiene retenido el pedido mientras no se sincronice.
+- Los perfiles de demostración no autentican personas. Para producción harían falta autenticación y sesiones, además de observabilidad y controles operativos.
+- Los datos sintéticos no calibran umbrales ni permiten medir tasas reales de falsos negativos.
+- La política híbrida pasa cada pedido nuevo por el evaluador, pero solo llama al LLM cuando aparece una señal o falta contexto. Esta interpretación y su posible riesgo de falsos negativos deben explicarse en la defensa.
