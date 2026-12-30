@@ -16,31 +16,18 @@ La URL de PostgreSQL, el token interno y la clave del gateway son **secretos de 
 
 Vercel documenta [FastAPI como función Python](https://vercel.com/docs/frameworks/backend/fastapi), [proyectos importados desde Git](https://vercel.com/docs/git) y [PostgreSQL mediante el Marketplace](https://vercel.com/docs/postgres).
 
-## Arranque rápido con Docker
+## Arranque local
 
-Requisitos: Docker Compose y una clave de Vercel AI Gateway para usar el LLM real.
+Se necesitan Python, PostgreSQL y Node.js. Crear un entorno Python e instalar `backend/requirements.txt`. Definir `DATABASE_URL` apuntando a una base vacía, aplicar `backend/schema.sql` con `psql -d "$env:DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/schema.sql` en PowerShell y ejecutar `python backend/seed.py`. El seed se puede repetir sin duplicar los 1000 pedidos históricos.
 
-1. Copiar `.env.example` a `.env` en la raíz y poner `AI_GATEWAY_API_KEY`. La clave no debe entrar en Git. El modelo puede cambiarse con `AI_GATEWAY_MODEL`.
-2. Ejecutar `docker compose up --build`.
-3. En otra terminal, ejecutar `docker compose exec screening python seed.py` una vez. Repetirlo es seguro: no duplica el historial.
-4. Abrir [la aplicación](http://localhost:5173). Las APIs y sus contratos OpenAPI están en [screening](http://localhost:8000/docs) y [cases](http://localhost:8001/docs).
-
-Para probar el recorrido sin una clave, poner `DEMO_LLM_MODE=mock` en `.env` y reiniciar los servicios. **Ese modo está etiquetado como simulado en la interfaz; no es una evaluación de IA real.** El modo normal es `live` y usa el gateway.
-
-Las tablas se crean desde `backend/schema.sql` al iniciar PostgreSQL con un volumen nuevo. `seed.py` carga los datos aparte para que el resultado sea verificable y repetible.
-
-## Arranque sin Docker
-
-Se necesita PostgreSQL local y una base vacía. Aplicar `backend/schema.sql` con `psql`, por ejemplo `psql -d insud -v ON_ERROR_STOP=1 -f backend/schema.sql`. Definir `DATABASE_URL` con la conexión correspondiente.
-
-Crear un entorno Python, instalar `backend/requirements.txt` y ejecutar `python backend/seed.py`. Después, desde `backend/`, iniciar en dos terminales:
+Desde `backend/`, iniciar en dos terminales:
 
 ```text
 python -m uvicorn cases.main:app --host 127.0.0.1 --port 8001
 python -m uvicorn screening.main:app --host 127.0.0.1 --port 8000
 ```
 
-Definir también `CASES_URL=http://127.0.0.1:8001`, `AI_GATEWAY_API_KEY` y, si se cambia, el mismo `INTERNAL_SERVICE_TOKEN` en ambos procesos. Para una prueba local sin clave, definir `DEMO_LLM_MODE=mock` **solo** en `screening`. En `frontend/`, ejecutar `npm ci` y `npm run dev`, y abrir `http://localhost:5173`.
+Definir también `CASES_URL=http://127.0.0.1:8001`, `AI_GATEWAY_API_KEY` y el mismo `INTERNAL_SERVICE_TOKEN` en ambos procesos. `.env.example` sirve como referencia; los procesos Python no cargan `.env` automáticamente, así que hay que definir las variables en las terminales donde se ejecutan. Para una prueba local sin clave, definir `DEMO_LLM_MODE=mock` **solo** en `screening`; la interfaz indica que la evaluación es simulada. En `frontend/`, ejecutar `npm ci` y `npm run dev`, y abrir `http://localhost:5173`. Los contratos OpenAPI están en [screening](http://localhost:8000/docs) y [cases](http://localhost:8001/docs).
 
 ## Demostración de extremo a extremo
 
