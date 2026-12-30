@@ -1,6 +1,6 @@
 # Nota para Finanzas
 
-La plataforma controla pedidos con posible fraude antes de enviarlos. Compara cada transacción con el historial del cliente y de su empresa, y pide una evaluación al agente LLM.
+La plataforma controla la exposición financiera de los pedidos antes de enviarlos. Compara cada transacción con el historial del cliente y de su empresa, y pide una evaluación al agente LLM.
 
 Una alerta no confirma fraude. El pedido queda retenido hasta que una persona decide.
 
@@ -12,7 +12,7 @@ Imaginemos que entran tres pedidos:
 - Pedido B: 300 €.
 - Pedido C: 1.500 €.
 
-El agente considera normales A y B, pero detecta una señal en C. En ese momento C queda **retenido**: el dashboard muestra 1.500 € retenidos y 600 € liberados.
+El agente considera normales A y B, pero detecta una señal en C. En ese momento C queda **retenido**: el dashboard muestra 1.500 € de exposición retenida y 600 € liberados. Los 1.500 € representan una pérdida potencial, no una pérdida contable.
 
 Después, el analista revisa C:
 
@@ -31,7 +31,9 @@ Estas cifras no son cobros, pérdidas ni ahorros contables. Para eso harían fal
 - Falsas alarmas.
 - Concentración por empresa, cliente, país o producto.
 
-Por ejemplo, 10.000 € retenidos durante 2 horas no tienen el mismo impacto operativo que 10.000 € retenidos durante 3 días. Muchas falsas alarmas también pueden retrasar ventas legítimas.
+Por ejemplo, 10.000 € retenidos durante 2 horas no tienen el mismo impacto operativo que 10.000 € retenidos durante 3 días. Ese tiempo forma parte del SLA de resolución y afecta al coste de fricción del cliente. Muchas falsas alarmas también pueden retrasar ventas legítimas.
+
+Los desgloses permiten vigilar la concentración de exposición. Si 8.000 € de los 10.000 € retenidos pertenecen a una sola empresa, Finanzas puede priorizar esa revisión sin interpretar la concentración como una prueba de fraude.
 
 ## Límites
 
