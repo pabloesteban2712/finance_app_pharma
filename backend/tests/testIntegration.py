@@ -1,6 +1,5 @@
 import os
 import uuid
-from contextlib import contextmanager
 from pathlib import Path
 
 import psycopg
@@ -10,8 +9,7 @@ from fastapi.testclient import TestClient
 from psycopg import sql
 
 
-@contextmanager
-def postgresSchema(monkeypatch):
+def createTestDatabase(monkeypatch):
     baseUrl = os.environ.get("TEST_DATABASE_URL")
     if not baseUrl:
         pytest.skip("Set TEST_DATABASE_URL to run the PostgreSQL integration test")
@@ -21,19 +19,20 @@ def postgresSchema(monkeypatch):
     testUrl = psycopg.conninfo.make_conninfo(baseUrl, options=f"-c search_path={schemaName}")
     monkeypatch.setenv("DATABASE_URL", testUrl)
     monkeypatch.setenv("DEMO_LLM_MODE", "mock")
-    try:
-        schemaText = Path(__file__).resolve().parents[1].joinpath("schema.sql").read_text(encoding="utf-8")
-        with psycopg.connect(testUrl) as connection:
-            for statement in schemaText.split(";"):
-                if statement.strip():
-                    connection.execute(statement)
-        from backend.seed import main as seedHistory
-        seedHistory()
-        seedHistory()
-        yield testUrl
-    finally:
-        with psycopg.connect(baseUrl) as connection:
-            connection.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schemaName)))
+    schemaText = Path(__file__).resolve().parents[1].joinpath("schema.sql").read_text(encoding="utf-8")
+    with psycopg.connect(testUrl) as connection:
+        for statement in schemaText.split(";"):
+            if statement.strip():
+                connection.execute(statement)
+    from backend.seed import main as seedHistory
+    seedHistory()
+    seedHistory()
+    return baseUrl, schemaName, testUrl
+
+
+def deleteTestDatabase(baseUrl, schemaName):
+    with psycopg.connect(baseUrl) as connection:
+        connection.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schemaName)))
 
 
 def loadClients(monkeypatch, testUrl):
@@ -82,7 +81,8 @@ def loadOrderData(screeningClient):
 
 
 def testFullFraudFlowWithPostgres(monkeypatch):
-    with postgresSchema(monkeypatch) as testUrl:
+    baseUrl, schemaName, testUrl = createTestDatabase(monkeypatch)
+    try:
         screeningClient, casesClient, headers, screeningModule = loadClients(monkeypatch, testUrl)
         normalOrder, company, product = loadOrderData(screeningClient)
         assert [actor["displayName"] for actor in casesClient.get("/actors").json()] == ["Cliente", "Lector", "Revisor", "Administrador"]
@@ -141,3 +141,5 @@ def testFullFraudFlowWithPostgres(monkeypatch):
         monkeypatch.setattr(screeningModule, "evaluateWithLlm", dismissSignals)
         dismissed = screeningClient.post("/transactions", json={**normalOrder, "externalId": str(uuid.uuid4()), "countryCode": "GB"}, headers=headers["client"]).json()
         assert dismissed["decision"] == "NO_FRAUD" and dismissed["decisionSource"] == "LLM" and dismissed["ticketId"] is None
+    finally:
+        deleteTestDatabase(baseUrl, schemaName)
