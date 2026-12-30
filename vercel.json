@@ -3,7 +3,7 @@
   "functions": {
     "main.py": {
       "maxDuration": 60,
-      "excludeFiles": "{backend/tests/**,backend/seed.py,backend/schema.sql,frontend/**,docs/**,development/**}"
+      "excludeFiles": "{backend/tests/**,backend/seed.py,backend/schema.sql,frontend/**,docs/**,development/**,finance-note.md,spec.md}"
     }
   }
 }
