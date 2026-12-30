@@ -17,6 +17,23 @@ function BreakdownTable({ title, rows, labelKey, secondaryKey }) {
   </section>;
 }
 
+function BarChart({ title, rows, labelKey }) {
+  const maximum = Math.max(1, ...rows.map(function countRow(item) { return Number(item.transactions); }));
+  return <section className="panel chartPanel">
+    <h3>{title}</h3>
+    {rows.length === 0 && <p className="muted">Aún no hay pedidos nuevos.</p>}
+    {rows.map(function renderBar(item, index) {
+      const percent = Number(item.transactions) / maximum * 100;
+      return <div className="barRow" key={item[labelKey] || index}>
+        <div className="barLabels"><span>{item[labelKey]}</span><strong>{item.transactions} pedidos · {item.flagged} señalados</strong></div>
+        <div className="barTrack" role="img" aria-label={`${item[labelKey]}: ${item.transactions} pedidos, ${item.flagged} señalados`}>
+          <div className="barFill" style={{ width: `${percent}%` }} />
+        </div>
+      </div>;
+    })}
+  </section>;
+}
+
 export default function DashboardPage({ dashboard }) {
   if (!dashboard) return <div className="panel">Cargando indicadores…</div>;
   const metrics = [
@@ -34,9 +51,9 @@ export default function DashboardPage({ dashboard }) {
     <div className="metricGrid">{metrics.map(function renderMetric([label, value]) { return <div className="metricCard" key={label}><span>{label}</span><strong>{value}</strong></div>; })}</div>
     <div className="dashboardGrid">
       <section className="panel"><h3>Tickets abiertos por departamento</h3>{dashboard.byDepartment.length === 0 && <p className="muted">No hay tickets abiertos.</p>}{dashboard.byDepartment.map(function renderDepartment(item) { return <div className="resultMeta" key={item.department}><span>{item.department}</span><strong>{item.total}</strong></div>; })}</section>
-      <section className="panel"><h3>Pedidos por país</h3>{dashboard.byCountry.length === 0 && <p className="muted">No hay pedidos nuevos.</p>}{dashboard.byCountry.map(function renderCountry(item) { return <div className="resultMeta" key={item.countryCode}><span>{item.countryCode}</span><strong>{item.transactions} pedidos · {item.flagged} señalados</strong></div>; })}</section>
-      <section className="panel"><h3>Actividad diaria</h3>{dashboard.byDay.length === 0 && <p className="muted">No hay actividad nueva.</p>}{dashboard.byDay.map(function renderDay(item) { return <div className="resultMeta" key={item.day}><span>{item.day}</span><strong>{item.transactions} pedidos · {formatMoney(item.amount)}</strong></div>; })}</section>
-      <section className="panel"><h3>Canales</h3>{dashboard.byChannel.map(function renderChannel(item) { return <div className="resultMeta" key={item.channel}><span>{item.channel}</span><strong>{item.transactions} pedidos · {item.flagged} señalados</strong></div>; })}</section>
+      <BarChart title="Pedidos por país" rows={dashboard.byCountry} labelKey="countryCode" />
+      <BarChart title="Actividad diaria" rows={dashboard.byDay} labelKey="day" />
+      <BarChart title="Canales" rows={dashboard.byChannel} labelKey="channel" />
       <section className="panel"><h3>Categorías</h3>{dashboard.byCategory.map(function renderCategory(item) { return <div className="resultMeta" key={item.category}><span>{item.category}</span><strong>{item.transactions} pedidos · {item.flagged} señalados</strong></div>; })}</section>
     </div>
     <div className="breakdownGrid">
