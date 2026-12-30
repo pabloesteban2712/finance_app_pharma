@@ -10,7 +10,7 @@ const tabs = [
   ['order', 'Nuevo pedido'],
   ['transactions', 'Transacciones'],
   ['tickets', 'Ticket'],
-  ['dashboard', 'Indicadores'],
+  ['dashboard', 'Dashboard'],
 ];
 
 function landingTab(role) {
