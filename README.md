@@ -45,6 +45,8 @@ Se usan **dos microservicios FastAPI** y un frontend React con Vite:
 - `cases` crea y mueve tickets, comprueba los permisos de cada transición y calcula indicadores.
 - PostgreSQL contiene las cinco tablas originales ampliadas, evaluaciones, usuarios internos, tickets, consultas, eventos y la vista `live_transaction_facts`.
 
+En `frontend/src`, `pages/` contiene las cuatro pantallas, `styles/` separa la base visual y los estilos de cada pantalla, y `components/` reúne las piezas reutilizadas.
+
 `screening` llama a `cases` por HTTP para crear un ticket después de un `FRAUD`. La petición interna lleva un token compartido. Si el servicio de casos falla, la evaluación y la retención del pedido permanecen guardadas; `POST /transactions/{id}/sync-ticket` permite reintentar sin duplicar el ticket. Para la primera versión se comparte una base PostgreSQL: conserva claves foráneas entre servicios, a costa de acoplamiento. La separación futura requeriría eventos, proyecciones y reintentos automáticos. Más detalle en [la arquitectura](development/architecture-draft.md) y [el flujo](development/flow.md).
 
 El historial sintético se carga por un comando separado. No se trata como pedidos que llegan en vivo y no provoca 1000 llamadas al LLM. Para comparar patrones se usan pedidos históricos anteriores al nuevo; la señal de ráfaga cuenta también intentos recientes en vivo. El seed está marcado como `HISTORICAL` y se excluye de los indicadores operativos.

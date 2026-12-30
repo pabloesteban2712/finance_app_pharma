@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
-import { api } from './api.js';
-import { formatDate, formatMoney, statusLabel } from './format.js';
+import { api } from '../api.js';
+import { formatDate, formatMoney, statusLabel } from '../format.js';
+import SignalList from '../components/SignalList.jsx';
+import StatusBadge from '../components/StatusBadge.jsx';
 
 const departmentNames = {
   FRAUD: 'Fraud Operations',
@@ -40,14 +42,14 @@ export default function TicketsPage({ tickets, actor, busy, runAction }) {
   const canRespond = selected?.status === 'WAITING_ON_DEPARTMENT' && (isAdmin || selected.currentAssigneeId === actor?.id);
 
   return (
-    <div className="twoColumns wideLeft">
+    <div className="twoColumns wideLeft ticketsPage">
       <section className="panel">
         <div className="sectionHeading"><div><p className="eyebrow">REVISIÓN HUMANA</p><h2>Cola de tickets</h2></div><span className="softBadge">{tickets.filter(function openTicket(ticket) { return ticket.status !== 'RESOLVED'; }).length} abiertos</span></div>
         {tickets.length === 0 && <p className="emptyState">Todavía no hay alertas FRAUD.</p>}
         <div className="ticketList">{tickets.map(function renderTicket(ticket) {
           return <button key={ticket.id} className={selected?.id === ticket.id ? 'ticketRow selected' : 'ticketRow'} onClick={function chooseTicket() { selectTicket(ticket.id); }}>
             <div><strong>Ticket #{ticket.id}</strong><small>{ticket.companyName} · {ticket.clientName}</small></div>
-            <div><span className={`status ${ticket.status === 'RESOLVED' ? 'safe' : 'pending'}`}>{statusLabel(ticket.status)}</span><small>{departmentNames[ticket.currentDepartment]}</small></div>
+            <div><StatusBadge value={ticket.status} variant={ticket.status === 'RESOLVED' ? 'safe' : 'pending'} /><small>{departmentNames[ticket.currentDepartment]}</small></div>
             <strong>{formatMoney(ticket.amount)}</strong>
           </button>;
         })}</div>
@@ -65,7 +67,7 @@ export default function TicketsPage({ tickets, actor, busy, runAction }) {
             <div className="resultMeta"><span>Decisión</span><strong>{selected.resolution || 'Pendiente'}</strong></div>
             <h4>Por qué se señaló</h4>
             <p className="explanation">{selected.explanation}</p>
-            <div className="signalList">{selected.signals.map(function renderSignal(signal) { return <span key={signal.code} title={signal.description}>{signal.code}</span>; })}</div>
+            <SignalList signals={selected.signals} />
             <p className="muted">Señales citadas: {selected.evidenceCodes?.join(', ') || '—'} · Versión: {selected.promptVersion || selected.ruleVersion}</p>
 
             {selected.requests.length > 0 && <><h4>Consultas</h4>{selected.requests.map(function renderRequest(item) {

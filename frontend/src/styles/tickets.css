@@ -1,0 +1,19 @@
+.ticketList { display: grid; gap: 9px; margin-top: 20px; }
+.ticketRow { width: 100%; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .9fr) auto; gap: 12px; align-items: center; text-align: left; padding: 15px; border: 1px solid #e1e9ed; border-radius: 10px; background: #fff; color: #3b5a6c; }
+.ticketRow:hover, .ticketRow.selected { border-color: #70bdc7; background: #f0f9fa; }
+.ticketRow > strong { color: #174e67; }
+.requestBox { margin: 10px 0; padding: 12px; border: 1px solid #dce9ec; border-radius: 9px; background: #f8fbfb; font-size: .84rem; }
+.requestBox p { margin: 5px 0; }
+.requestBox small { color: #728995; }
+.actionBlock { border-top: 1px solid #e0eaed; margin-top: 20px; padding-top: 2px; }
+.actionBlock textarea, .actionBlock select { margin: 5px 0 9px; }
+.actionBlock .formActions { margin-top: 10px; }
+.eventList { list-style: none; padding: 0 0 0 10px; border-left: 2px solid #b8dce2; }
+.eventList li { padding: 0 0 16px 15px; position: relative; font-size: .8rem; }
+.eventList li::before { content: ''; position: absolute; width: 8px; height: 8px; border-radius: 50%; left: -15px; top: 4px; background: #00a0b4; }
+.eventList small { display: block; color: #8498a3; margin-top: 3px; }
+.eventList p { color: #637a87; margin: 5px 0 0; }
+@media (max-width: 680px) {
+  .ticketRow { grid-template-columns: 1fr auto; }
+  .ticketRow > strong { grid-column: 1 / -1; }
+}

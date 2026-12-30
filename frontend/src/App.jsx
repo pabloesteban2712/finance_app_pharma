@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { api } from './api.js';
-import OrderPage from './OrderPage.jsx';
-import TransactionsPage from './TransactionsPage.jsx';
-import TicketsPage from './TicketsPage.jsx';
-import DashboardPage from './DashboardPage.jsx';
+import OrderPage from './pages/OrderPage.jsx';
+import TransactionsPage from './pages/TransactionsPage.jsx';
+import TicketsPage from './pages/TicketsPage.jsx';
+import DashboardPage from './pages/DashboardPage.jsx';
 
 const tabs = [
   ['order', 'Nuevo pedido'],

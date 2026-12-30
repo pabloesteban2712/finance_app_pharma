@@ -1,5 +1,5 @@
 import React from 'react';
-import { formatMoney } from './format.js';
+import { formatMoney } from '../format.js';
 
 function BreakdownTable({ title, rows, labelKey, secondaryKey }) {
   return <section className="panel breakdownPanel">

@@ -1,0 +1,2 @@
+.transactionsPage tbody tr { cursor: pointer; }
+.transactionsPage tbody tr:hover, .transactionsPage tbody tr.selectedRow { background: #f0f9fa; }

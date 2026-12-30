@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
-import { api } from './api.js';
-import { formatDate, formatMoney, statusLabel } from './format.js';
+import { api } from '../api.js';
+import { formatDate, formatMoney, statusLabel } from '../format.js';
+import SignalList from '../components/SignalList.jsx';
+import StatusBadge from '../components/StatusBadge.jsx';
 
 export default function TransactionsPage({ transactions, busy, runAction, openTickets }) {
   const [selected, setSelected] = useState(null);
@@ -22,7 +24,7 @@ export default function TransactionsPage({ transactions, busy, runAction, openTi
   }
 
   return (
-    <div className="twoColumns wideLeft">
+    <div className="twoColumns wideLeft transactionsPage">
       <section className="panel">
         <div className="sectionHeading"><div><p className="eyebrow">PEDIDOS NUEVOS</p><h2>Transacciones</h2></div><span className="softBadge">{transactions.length} recientes</span></div>
         {transactions.length === 0 && <p className="emptyState">Todavía no hay pedidos nuevos. Crea uno desde la primera pestaña.</p>}
@@ -30,7 +32,7 @@ export default function TransactionsPage({ transactions, busy, runAction, openTi
           {transactions.map(function renderTransaction(order) {
             return <tr key={order.id} className={selected?.id === order.id ? 'selectedRow' : ''} onClick={function selectRow() { selectTransaction(order.id); }}>
               <td><strong>#{order.id}</strong></td><td>{order.companyName}<small>{order.clientName}</small></td>
-              <td>{formatMoney(order.amount)}</td><td><span className={`status ${order.decision === 'FRAUD' ? 'danger' : order.decision === 'NO_FRAUD' ? 'safe' : 'pending'}`}>{order.decision || statusLabel(order.orderStatus)}</span></td><td>{formatDate(order.occurredAt)}</td>
+              <td>{formatMoney(order.amount)}</td><td><StatusBadge value={order.decision || order.orderStatus} variant={order.decision === 'FRAUD' ? 'danger' : order.decision === 'NO_FRAUD' ? 'safe' : 'pending'} /></td><td>{formatDate(order.occurredAt)}</td>
             </tr>;
           })}
         </tbody></table></div>
@@ -48,7 +50,7 @@ export default function TransactionsPage({ transactions, busy, runAction, openTi
             <div className="resultMeta"><span>Fuente</span><strong>{selected.modelName === 'demo-mock' ? 'LLM simulado' : selected.decisionSource || '—'}</strong></div>
             <div className="resultMeta"><span>Versión</span><strong>{selected.promptVersion || selected.ruleVersion || '—'}</strong></div>
             <p className="explanation">{selected.explanation || selected.errorMessage || 'Sin evaluación todavía.'}</p>
-            {selected.signals?.length > 0 && <div className="signalList">{selected.signals.map(function renderSignal(signal) { return <span key={signal.code}>{signal.code}</span>; })}</div>}
+            <SignalList signals={selected.signals} />
             {selected.evidenceCodes?.length > 0 && <p className="muted">Señales citadas: {selected.evidenceCodes.join(', ')}</p>}
             {selected.evaluationStatus === 'PENDING_RETRY' && <button className="secondaryButton" disabled={busy} onClick={function retryEvaluation() { retrySelected('evaluation'); }}>Reintentar evaluación</button>}
             {selected.decision === 'FRAUD' && !selected.ticketId && <button className="secondaryButton" disabled={busy} onClick={function syncTicket() { retrySelected('ticket'); }}>Crear ticket pendiente</button>}

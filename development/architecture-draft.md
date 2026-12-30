@@ -52,11 +52,16 @@ backend/
   tests/                     pruebas pytest
 frontend/src/
   App.jsx                    navegación y datos compartidos
-  OrderPage.jsx              formulario y casos preparados
-  TransactionsPage.jsx       pedidos y evaluaciones
-  TicketsPage.jsx            revisión humana
-  DashboardPage.jsx          indicadores
-  api.js, format.js, styles.css
+  pages/
+    OrderPage.jsx            formulario y casos preparados
+    TransactionsPage.jsx     pedidos y evaluaciones
+    TicketsPage.jsx          revisión humana
+    DashboardPage.jsx        indicadores
+  components/
+    SignalList.jsx           señales reutilizadas en varias páginas
+    StatusBadge.jsx          estados reutilizados en varias páginas
+  styles/                    base y estilos de cada página
+  api.js, format.js
 ```
 
 Los nombres de variables y funciones son `camelCase` en Python y JavaScript, según la preferencia del usuario. Los nombres SQL originales permanecen en `snake_case` porque son parte del esquema exigido.

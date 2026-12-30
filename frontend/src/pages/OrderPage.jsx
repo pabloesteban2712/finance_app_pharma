@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { api } from './api.js';
-import { formatMoney, statusLabel } from './format.js';
+import { api } from '../api.js';
+import { formatMoney, statusLabel } from '../format.js';
+import SignalList from '../components/SignalList.jsx';
 
 export default function OrderPage({ catalog, busy, runAction, openTransactions }) {
   const firstCompany = catalog.companies[0];
@@ -182,7 +183,7 @@ export default function OrderPage({ catalog, busy, runAction, openTransactions }
           <p>{result.explanation || result.errorMessage || 'Evaluación en curso.'}</p>
           <div className="resultMeta"><span>Fuente</span><strong>{result.modelName === 'demo-mock' ? 'LLM simulado' : result.decisionSource || '—'}</strong></div>
           <div className="resultMeta"><span>Estado del pedido</span><strong>{statusLabel(result.orderStatus)}</strong></div>
-          {result.signals?.length > 0 && <div className="signalList">{result.signals.map(function renderSignal(signal) { return <span key={signal.code}>{signal.code}</span>; })}</div>}
+          <SignalList signals={result.signals} />
           {result.ticketId && <button className="secondaryButton" onClick={openTransactions}>Ver transacción y ticket</button>}
           {result.evaluationStatus === 'PENDING_RETRY' && <button className="secondaryButton" disabled={busy} onClick={async function retry() { try { setResult(await runAction(function runRetry() { return api.retryTransaction(result.id); })); } catch { /* Alert shown above. */ } }}>Reintentar evaluación</button>}
         </div>}
