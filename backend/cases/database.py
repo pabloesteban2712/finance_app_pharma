@@ -1,5 +1,3 @@
-"""PostgreSQL operations for tickets and management views."""
-
 import os
 
 import psycopg

@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from screening.logic import buildSignals, normalExplanation
+from backend.screening.logic import buildSignals, normalExplanation
 
 
 def normalContext():

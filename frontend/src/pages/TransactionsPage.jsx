@@ -20,7 +20,7 @@ export default function TransactionsPage({ transactions, busy, runAction, openTi
         return action === 'evaluation' ? api.retryTransaction(selected.id) : api.syncTicket(selected.id);
       });
       setSelected(updated);
-    } catch { /* The shared alert shows the error. */ }
+    } catch { return; }
   }
 
   return (

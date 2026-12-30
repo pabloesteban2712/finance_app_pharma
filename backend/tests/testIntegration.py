@@ -1,5 +1,3 @@
-"""Optional PostgreSQL test. Set TEST_DATABASE_URL to an isolated test database."""
-
 import os
 import uuid
 from pathlib import Path
@@ -29,14 +27,14 @@ def testFullFraudFlowWithPostgres(monkeypatch):
                 if statement.strip():
                     connection.execute(statement)
 
-        from seed import main as seedHistory
+        from backend.seed import main as seedHistory
         seedHistory()
         seedHistory()
 
-        from cases import workflow
-        from cases.main import app as casesApp
-        from screening import main as screeningModule
-        from screening.main import app as screeningApp
+        from backend.cases import workflow
+        from backend.cases.main import app as casesApp
+        from backend.screening import main as screeningModule
+        from backend.screening.main import app as screeningApp
 
         def createLocalTicket(order):
             if order["decision"] == "FRAUD" and not order["ticketId"]:
@@ -113,7 +111,7 @@ def testFullFraudFlowWithPostgres(monkeypatch):
         assert dashboard["byCompany"][0]["companyId"] == company["id"]
         assert dashboard["byProduct"][0]["productId"] == product["id"]
 
-        from screening.gateway import GatewayError
+        from backend.screening.gateway import GatewayError
         workingEvaluator = screeningModule.evaluateWithLlm
 
         def unavailableGateway(order, signals):

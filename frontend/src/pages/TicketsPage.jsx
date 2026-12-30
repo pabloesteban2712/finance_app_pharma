@@ -32,7 +32,7 @@ export default function TicketsPage({ tickets, actor, busy, runAction }) {
         return api.ticketAction(selected.id, action, actor.id, body);
       });
       setSelected(updated);
-    } catch { /* The shared alert shows the error. */ }
+    } catch { return; }
   }
 
   const isAdmin = actor?.role === 'ADMIN';

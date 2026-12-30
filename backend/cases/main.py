@@ -1,5 +1,3 @@
-"""Human review, ticket workflow, and management API."""
-
 import hmac
 import os
 from typing import Literal
@@ -10,7 +8,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from psycopg.errors import UniqueViolation
 
-from cases import database, workflow
+from backend.cases import database, workflow
 
 
 class TicketSeed(BaseModel):

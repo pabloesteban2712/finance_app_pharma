@@ -36,6 +36,7 @@ function BarChart({ title, rows, labelKey }) {
 
 export default function DashboardPage({ dashboard }) {
   if (!dashboard) return <div className="panel">Cargando indicadores…</div>;
+
   const metrics = [
     ['Pedidos nuevos', dashboard.transactionCount],
     ['Importe recibido', formatMoney(dashboard.transactionAmount)],
@@ -46,6 +47,7 @@ export default function DashboardPage({ dashboard }) {
     ['Falsas alarmas', `${dashboard.falseAlarms} · ${dashboard.falseAlarmShare}%`],
     ['Tiempo medio de resolución', dashboard.averageResolutionHours == null ? '—' : `${dashboard.averageResolutionHours} h`],
   ];
+
   return <div>
     <div className="sectionHeading dashboardHeading"><div><p className="eyebrow">VISIÓN GENERAL</p><h2>Indicadores</h2></div><span className="softBadge">Solo pedidos nuevos de la demo</span></div>
     <div className="metricGrid">{metrics.map(function renderMetric([label, value]) { return <div className="metricCard" key={label}><span>{label}</span><strong>{value}</strong></div>; })}</div>

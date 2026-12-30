@@ -4,7 +4,7 @@ import json as jsonModule
 import httpx
 import pytest
 
-from screening.gateway import GatewayError, evaluateWithLlm
+from backend.screening.gateway import GatewayError, evaluateWithLlm
 
 
 def sampleOrder():

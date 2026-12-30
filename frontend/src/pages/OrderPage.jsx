@@ -47,33 +47,46 @@ export default function OrderPage({ catalog, busy, runAction, openTransactions }
     });
   }
 
-  function applyScenario(nextScenario) {
+  function getScenarioPreset(nextScenario) {
     const recentClient = catalog.clients[catalog.clients.length - 1];
-    setScenario(nextScenario);
-    setResult(null);
-    chooseCompany(firstCompany.id);
-    setClientId(firstClient.id);
-    setCountryCode(firstClient.countryCode);
-    setDeviceId(`seed-${firstClient.id}-device-1`);
-    setPaymentMethod('CARD');
-    setChannel('WEB');
-    setItems([{ productId: normalProduct.id, quantity: 3 }]);
-
-    if (nextScenario === 'country') setCountryCode('GB');
-    if (nextScenario === 'device') setDeviceId(`unknown-device-${Date.now()}`);
-    if (nextScenario === 'amount') setItems([{ productId: normalProduct.id, quantity: 94 }]);
+    const preset = {
+      companyId: firstCompany.id,
+      clientId: firstClient.id,
+      countryCode: firstClient.countryCode,
+      deviceId: `seed-${firstClient.id}-device-1`,
+      paymentMethod: 'CARD',
+      channel: 'WEB',
+      items: [{ productId: normalProduct.id, quantity: 3 }],
+    };
+    if (nextScenario === 'country') preset.countryCode = 'GB';
+    if (nextScenario === 'device') preset.deviceId = `unknown-device-${Date.now()}`;
+    if (nextScenario === 'amount') preset.items = [{ productId: normalProduct.id, quantity: 94 }];
     if (nextScenario === 'category') {
       const newProduct = catalog.products.find(function labProduct(product) { return product.category === 'LAB'; });
-      setItems([{ productId: newProduct.id, quantity: 1 }]);
+      preset.items = [{ productId: newProduct.id, quantity: 1 }];
     }
     if (nextScenario === 'recent') {
-      setCompanyId(recentClient.companyId);
-      setClientId(recentClient.id);
-      setCountryCode(recentClient.countryCode);
-      setDeviceId(`seed-${recentClient.id}-device-1`);
-      setPaymentMethod('BANK_TRANSFER');
-      setItems([{ productId: normalProduct.id, quantity: 15 }]);
+      preset.companyId = recentClient.companyId;
+      preset.clientId = recentClient.id;
+      preset.countryCode = recentClient.countryCode;
+      preset.deviceId = `seed-${recentClient.id}-device-1`;
+      preset.paymentMethod = 'BANK_TRANSFER';
+      preset.items = [{ productId: normalProduct.id, quantity: 15 }];
     }
+    return preset;
+  }
+
+  function applyScenario(nextScenario) {
+    const preset = getScenarioPreset(nextScenario);
+    setScenario(nextScenario);
+    setResult(null);
+    setCompanyId(preset.companyId);
+    setClientId(preset.clientId);
+    setCountryCode(preset.countryCode);
+    setDeviceId(preset.deviceId);
+    setPaymentMethod(preset.paymentMethod);
+    setChannel(preset.channel);
+    setItems(preset.items);
   }
 
   function buildOrder() {
@@ -96,7 +109,7 @@ export default function OrderPage({ catalog, busy, runAction, openTransactions }
     try {
       const saved = await runAction(function saveOrder() { return api.createTransaction(buildOrder()); });
       setResult(saved);
-    } catch { /* The shared alert shows the error. */ }
+    } catch { return; }
   }
 
   async function createBurst() {
@@ -110,7 +123,14 @@ export default function OrderPage({ catalog, busy, runAction, openTransactions }
       });
       setResult(saved);
       setScenario('burst');
-    } catch { /* The shared alert shows the error. */ }
+    } catch { return; }
+  }
+
+  async function retryEvaluation() {
+    try {
+      const updated = await runAction(function runRetry() { return api.retryTransaction(result.id); });
+      setResult(updated);
+    } catch { return; }
   }
 
   return (
@@ -185,7 +205,7 @@ export default function OrderPage({ catalog, busy, runAction, openTransactions }
           <div className="resultMeta"><span>Estado del pedido</span><strong>{statusLabel(result.orderStatus)}</strong></div>
           <SignalList signals={result.signals} />
           {result.ticketId && <button className="secondaryButton" onClick={openTransactions}>Ver transacción y ticket</button>}
-          {result.evaluationStatus === 'PENDING_RETRY' && <button className="secondaryButton" disabled={busy} onClick={async function retry() { try { setResult(await runAction(function runRetry() { return api.retryTransaction(result.id); })); } catch { /* Alert shown above. */ } }}>Reintentar evaluación</button>}
+          {result.evaluationStatus === 'PENDING_RETRY' && <button className="secondaryButton" disabled={busy} onClick={retryEvaluation}>Reintentar evaluación</button>}
         </div>}
       </aside>
     </div>

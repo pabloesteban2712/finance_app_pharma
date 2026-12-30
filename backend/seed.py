@@ -1,5 +1,3 @@
-"""Create repeatable synthetic history for the technical case."""
-
 import os
 import random
 from datetime import datetime, timedelta, timezone
@@ -142,12 +140,8 @@ def insertOrder(connection, externalId, client, occurredAt, items):
         )
 
 
-def insertHistory(connection, clients, products, now):
-    randomSource = random.Random(42)
-    establishedClients = [client for client in clients if not client["isRecent"]]
-    firstClient = establishedClients[0]
+def insertReferenceHistory(connection, firstClient, products, now):
     firstProduct = products["MEDICAL"][-1]
-
     for orderNumber in range(1, 14):
         occurredAt = now - timedelta(days=(14 - orderNumber) * 7, hours=3)
         insertOrder(
@@ -158,6 +152,8 @@ def insertHistory(connection, clients, products, now):
             [{"id": firstProduct["id"], "price": firstProduct["price"], "quantity": 3}],
         )
 
+def insertRandomHistory(connection, establishedClients, products, now):
+    randomSource = random.Random(42)
     for orderNumber in range(14, 1001):
         client = establishedClients[1 + (orderNumber - 14) % (len(establishedClients) - 1)]
         category = randomSource.choice(client["categories"])
@@ -173,6 +169,12 @@ def insertHistory(connection, clients, products, now):
             occurredAt,
             [{"id": product["id"], "price": product["price"], "quantity": quantity}],
         )
+
+
+def insertHistory(connection, clients, products, now):
+    establishedClients = [client for client in clients if not client["isRecent"]]
+    insertReferenceHistory(connection, establishedClients[0], products, now)
+    insertRandomHistory(connection, establishedClients, products, now)
 
 
 def main():

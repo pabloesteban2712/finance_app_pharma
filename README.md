@@ -20,11 +20,11 @@ Vercel documenta [FastAPI como función Python](https://vercel.com/docs/framewor
 
 Se necesitan Python, PostgreSQL y Node.js. Crear un entorno Python e instalar `backend/requirements.txt`. Definir `DATABASE_URL` apuntando a una base vacía, aplicar `backend/schema.sql` con `psql -d "$env:DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/schema.sql` en PowerShell y ejecutar `python backend/seed.py`. El seed se puede repetir sin duplicar los 1000 pedidos históricos.
 
-Desde `backend/`, iniciar en dos terminales:
+Desde la raíz del repositorio, iniciar en dos terminales:
 
 ```text
-python -m uvicorn cases.main:app --host 127.0.0.1 --port 8001
-python -m uvicorn screening.main:app --host 127.0.0.1 --port 8000
+python -m uvicorn backend.cases.main:app --host 127.0.0.1 --port 8001
+python -m uvicorn backend.screening.main:app --host 127.0.0.1 --port 8000
 ```
 
 Definir también `CASES_URL=http://127.0.0.1:8001`, `AI_GATEWAY_API_KEY` y el mismo `INTERNAL_SERVICE_TOKEN` en ambos procesos. `.env.example` sirve como referencia; los procesos Python no cargan `.env` automáticamente, así que hay que definir las variables en las terminales donde se ejecutan. Para una prueba local sin clave, definir `DEMO_LLM_MODE=mock` **solo** en `screening`; la interfaz indica que la evaluación es simulada. En `frontend/`, ejecutar `npm ci` y `npm run dev`, y abrir `http://localhost:5173`. Los contratos OpenAPI están en [screening](http://localhost:8000/docs) y [cases](http://localhost:8001/docs).
@@ -44,6 +44,8 @@ Se usan **dos microservicios FastAPI** y un frontend React con Vite:
 - `screening` recibe pedidos, calcula señales, llama al gateway cuando corresponde y guarda evaluaciones.
 - `cases` crea y mueve tickets, comprueba los permisos de cada transición y calcula indicadores.
 - PostgreSQL contiene las cinco tablas originales ampliadas, evaluaciones, usuarios internos, tickets, consultas, eventos y la vista `live_transaction_facts`.
+
+El `main.py` de la raíz es la entrada común de Vercel: `INSUD_SERVICE` selecciona la aplicación FastAPI que arranca en cada proyecto. La comunicación entre microservicios la inicia `backend/screening/main.py` mediante HTTP.
 
 En `frontend/src`, `pages/` contiene las cuatro pantallas, `styles/` separa la base visual y los estilos de cada pantalla, y `components/` reúne las piezas reutilizadas.
 
@@ -85,6 +87,6 @@ KPI de **calidad de datos** a vigilar: porcentaje de pedidos con líneas, coinci
 
 ## Pruebas y estado
 
-Desde `backend/`, ejecutar `pytest -q`. Las pruebas unitarias no requieren base ni clave. Para incluir la prueba de integración, definir `TEST_DATABASE_URL` apuntando a una base PostgreSQL **de pruebas** en la que se pueda crear un esquema temporal. La prueba crea un esquema con nombre único y lo elimina al terminar; no modifica tablas de otros esquemas. Con una base local PostgreSQL real se han ejecutado **9 pruebas correctas**. Desde `frontend/`, `npm run build` compila la interfaz. También se recorrió el caso completo en la interfaz local con el modo LLM simulado.
+Desde la raíz del repositorio, ejecutar `python -m pytest -c backend/pytest.ini backend/tests -q`. Las pruebas unitarias no requieren base ni clave. Para incluir la prueba de integración, definir `TEST_DATABASE_URL` apuntando a una base PostgreSQL **de pruebas** en la que se pueda crear un esquema temporal. La prueba crea un esquema con nombre único y lo elimina al terminar; no modifica tablas de otros esquemas. Con una base local PostgreSQL real se han ejecutado **9 pruebas correctas**. Desde `frontend/`, `npm run build` compila la interfaz. También se recorrió el caso completo en la interfaz local con el modo LLM simulado.
 
 Limitaciones más importantes para una siguiente iteración: autenticación real; reintento automático de sincronización de tickets; verificación de importes también en la base de datos; migraciones versionadas; evaluación con clave real del gateway; pruebas de carga y de fallos entre servicios; calibración de señales con datos etiquetados. El PDF recibido menciona datos de ejemplo, pero no traía ficheros de seed adjuntos; por eso se generaron los 1000 pedidos sintéticos.

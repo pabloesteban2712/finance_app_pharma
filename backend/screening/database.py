@@ -1,5 +1,3 @@
-"""PostgreSQL operations owned by the screening service."""
-
 import os
 from datetime import timedelta
 from decimal import Decimal
@@ -32,62 +30,87 @@ def getCatalog():
     return {"companies": companies, "clients": clients, "products": products}
 
 
+def findExistingOrder(connection, externalId, requestHash):
+    existing = connection.execute(
+        'SELECT id, request_hash AS "requestHash" FROM transactions WHERE external_id = %s',
+        (externalId,),
+    ).fetchone()
+    if not existing:
+        return None
+    if existing["requestHash"] != requestHash:
+        raise ValueError("El identificador ya se usó para otro pedido")
+    return existing["id"]
+
+
+def requireClientCompany(connection, order):
+    client = connection.execute(
+        'SELECT company_id AS "companyId" FROM clients WHERE id = %s',
+        (order.clientId,),
+    ).fetchone()
+    if not client or client["companyId"] != order.companyId:
+        raise ValueError("El cliente no pertenece a la empresa indicada")
+
+
+def loadOrderProducts(connection, items):
+    requestedIds = [item.productId for item in items]
+    if len(set(requestedIds)) != len(requestedIds):
+        raise ValueError("Un producto no puede repetirse en el mismo pedido")
+    products = connection.execute(
+        'SELECT id, category, unit_price AS "unitPrice", currency '
+        'FROM products WHERE id = ANY(%s) AND is_active = TRUE',
+        (requestedIds,),
+    ).fetchall()
+    productById = {product["id"]: product for product in products}
+    if len(productById) != len(requestedIds):
+        raise ValueError("El pedido contiene productos inexistentes o inactivos")
+    if any(product["currency"] != "EUR" for product in products):
+        raise ValueError("La demo solo admite productos en EUR")
+    return productById
+
+
+def calculateOrderAmount(items, productById):
+    amount = sum(
+        (Decimal(productById[item.productId]["unitPrice"]) * item.quantity for item in items),
+        Decimal("0.00"),
+    )
+    if amount <= 0:
+        raise ValueError("El pedido debe tener un importe positivo")
+    return amount
+
+
+def insertTransaction(connection, order, requestHash, amount):
+    return connection.execute(
+        """INSERT INTO transactions
+             (client_id, amount, channel, payment_method, country_code, device_id,
+              occurred_at, external_id, request_hash)
+           VALUES (%s, %s, %s, %s, %s, %s, now(), %s, %s) RETURNING id""",
+        (
+            order.clientId, amount, order.channel, order.paymentMethod,
+            order.countryCode.upper(), order.deviceId, order.externalId, requestHash,
+        ),
+    ).fetchone()["id"]
+
+
+def insertTransactionItems(connection, transactionId, items, productById):
+    for item in items:
+        product = productById[item.productId]
+        connection.execute(
+            """INSERT INTO transaction_items (transaction_id, product_id, quantity, unit_price)
+               VALUES (%s, %s, %s, %s)""",
+            (transactionId, item.productId, item.quantity, product["unitPrice"]),
+        )
+
+
 def createOrder(order, requestHash):
     with connectDb() as connection:
-        existing = connection.execute(
-            'SELECT id, request_hash AS "requestHash" FROM transactions WHERE external_id = %s',
-            (order.externalId,),
-        ).fetchone()
-        if existing:
-            if existing["requestHash"] != requestHash:
-                raise ValueError("El identificador ya se usó para otro pedido")
-            return existing["id"]
-
-        client = connection.execute(
-            'SELECT id, company_id AS "companyId" FROM clients WHERE id = %s',
-            (order.clientId,),
-        ).fetchone()
-        if not client or client["companyId"] != order.companyId:
-            raise ValueError("El cliente no pertenece a la empresa indicada")
-
-        requestedIds = [item.productId for item in order.items]
-        if len(set(requestedIds)) != len(requestedIds):
-            raise ValueError("Un producto no puede repetirse en el mismo pedido")
-        products = connection.execute(
-            'SELECT id, category, unit_price AS "unitPrice", currency '
-            'FROM products WHERE id = ANY(%s) AND is_active = TRUE',
-            (requestedIds,),
-        ).fetchall()
-        productById = {product["id"]: product for product in products}
-        if len(productById) != len(requestedIds):
-            raise ValueError("El pedido contiene productos inexistentes o inactivos")
-        if any(product["currency"] != "EUR" for product in products):
-            raise ValueError("La demo solo admite productos en EUR")
-
-        amount = sum(
-            (Decimal(productById[item.productId]["unitPrice"]) * item.quantity for item in order.items),
-            Decimal("0.00"),
-        )
-        if amount <= 0:
-            raise ValueError("El pedido debe tener un importe positivo")
-
-        transactionId = connection.execute(
-            """INSERT INTO transactions
-                 (client_id, amount, channel, payment_method, country_code, device_id,
-                  occurred_at, external_id, request_hash)
-               VALUES (%s, %s, %s, %s, %s, %s, now(), %s, %s) RETURNING id""",
-            (
-                order.clientId, amount, order.channel, order.paymentMethod,
-                order.countryCode.upper(), order.deviceId, order.externalId, requestHash,
-            ),
-        ).fetchone()["id"]
-        for item in order.items:
-            product = productById[item.productId]
-            connection.execute(
-                """INSERT INTO transaction_items (transaction_id, product_id, quantity, unit_price)
-                   VALUES (%s, %s, %s, %s)""",
-                (transactionId, item.productId, item.quantity, product["unitPrice"]),
-            )
+        existingId = findExistingOrder(connection, order.externalId, requestHash)
+        if existingId is not None:
+            return existingId
+        requireClientCompany(connection, order)
+        productById = loadOrderProducts(connection, order.items)
+        amount = calculateOrderAmount(order.items, productById)
+        transactionId = insertTransaction(connection, order, requestHash, amount)
+        insertTransactionItems(connection, transactionId, order.items, productById)
         connection.execute(
             "INSERT INTO fraud_evaluations (transaction_id, status) VALUES (%s, 'PENDING')",
             (transactionId,),
@@ -150,43 +173,21 @@ def listOrders(limit):
         ).fetchall()
 
 
-def getContext(order):
-    with connectDb() as connection:
-        client = connection.execute(
-            'SELECT created_at AS "createdAt" FROM clients WHERE id = %s',
-            (order["clientId"],),
-        ).fetchone()
-        history = connection.execute(
-            """SELECT amount, country_code AS "countryCode", device_id AS "deviceId"
-               FROM transactions
-               WHERE client_id = %s AND source = 'HISTORICAL' AND occurred_at < %s""",
-            (order["clientId"], order["occurredAt"]),
-        ).fetchall()
-        categories = connection.execute(
-            """SELECT DISTINCT p.category
-               FROM transactions t
-               JOIN transaction_items ti ON ti.transaction_id = t.id
-               JOIN products p ON p.id = ti.product_id
-               WHERE t.client_id = %s AND t.source = 'HISTORICAL' AND t.occurred_at < %s""",
-            (order["clientId"], order["occurredAt"]),
-        ).fetchall()
-        industryCategories = connection.execute(
-            """SELECT ic.category FROM industry_categories ic
-               JOIN companies co ON co.industry = ic.industry
-               JOIN clients c ON c.company_id = co.id
-               WHERE c.id = %s""",
-            (order["clientId"],),
-        ).fetchall()
-        recentCount = connection.execute(
-            """SELECT count(*) AS total FROM transactions
-               WHERE client_id = %s AND source = 'LIVE' AND id <> %s
-                 AND occurred_at >= %s AND occurred_at < %s""",
-            (
-                order["clientId"], order["id"],
-                order["occurredAt"] - timedelta(minutes=10), order["occurredAt"],
-            ),
-        ).fetchone()["total"]
-
+def loadHistoricalContext(connection, order):
+    history = connection.execute(
+        """SELECT amount, country_code AS "countryCode", device_id AS "deviceId"
+           FROM transactions
+           WHERE client_id = %s AND source = 'HISTORICAL' AND occurred_at < %s""",
+        (order["clientId"], order["occurredAt"]),
+    ).fetchall()
+    categories = connection.execute(
+        """SELECT DISTINCT p.category
+           FROM transactions t
+           JOIN transaction_items ti ON ti.transaction_id = t.id
+           JOIN products p ON p.id = ti.product_id
+           WHERE t.client_id = %s AND t.source = 'HISTORICAL' AND t.occurred_at < %s""",
+        (order["clientId"], order["occurredAt"]),
+    ).fetchall()
     amounts = [row["amount"] for row in history]
     return {
         "historyCount": len(history),
@@ -194,10 +195,48 @@ def getContext(order):
         "countries": sorted({row["countryCode"] for row in history}),
         "devices": sorted({row["deviceId"] for row in history if row["deviceId"]}),
         "categories": sorted({row["category"] for row in categories}),
-        "industryCategories": sorted({row["category"] for row in industryCategories}),
-        "recentCount": recentCount,
-        "clientAgeDays": (order["occurredAt"] - client["createdAt"]).days,
     }
+
+
+def loadIndustryCategories(connection, clientId):
+    rows = connection.execute(
+        """SELECT ic.category FROM industry_categories ic
+           JOIN companies co ON co.industry = ic.industry
+           JOIN clients c ON c.company_id = co.id
+           WHERE c.id = %s""",
+        (clientId,),
+    ).fetchall()
+    return sorted({row["category"] for row in rows})
+
+
+def countRecentOrders(connection, order):
+    return connection.execute(
+        """SELECT count(*) AS total FROM transactions
+           WHERE client_id = %s AND source = 'LIVE' AND id <> %s
+             AND occurred_at >= %s AND occurred_at < %s""",
+        (
+            order["clientId"], order["id"],
+            order["occurredAt"] - timedelta(minutes=10), order["occurredAt"],
+        ),
+    ).fetchone()["total"]
+
+
+def getClientAgeDays(connection, order):
+    client = connection.execute(
+        'SELECT created_at AS "createdAt" FROM clients WHERE id = %s',
+        (order["clientId"],),
+    ).fetchone()
+    return (order["occurredAt"] - client["createdAt"]).days
+
+
+def getContext(order):
+    with connectDb() as connection:
+        return {
+            **loadHistoricalContext(connection, order),
+            "industryCategories": loadIndustryCategories(connection, order["clientId"]),
+            "recentCount": countRecentOrders(connection, order),
+            "clientAgeDays": getClientAgeDays(connection, order),
+        }
 
 
 def claimEvaluation(transactionId):

@@ -1,5 +1,3 @@
-"""Vercel AI Gateway adapter. A mock is available only for local demos/tests."""
-
 import json
 import os
 
@@ -9,6 +7,18 @@ import httpx
 class GatewayError(Exception):
     pass
 
+
+def describeSignal(signal):
+    detail = signal.get("description", signal["code"])
+    if signal.get("observed") is not None:
+        observed = signal["observed"]
+        detail += f" Valor observado: {', '.join(observed) if isinstance(observed, list) else observed}."
+    if signal.get("baseline") is not None:
+        baseline = signal["baseline"]
+        detail += f" Referencia: {', '.join(baseline) if isinstance(baseline, list) else baseline}."
+    return detail
+
+
 def mockDecision(signals):
     codes = {signal["code"] for signal in signals}
     fraudCodes = {
@@ -16,30 +26,13 @@ def mockDecision(signals):
         "RECENT_CLIENT_HIGH_VALUE", "INDUSTRY_MISMATCH",
     }
     decision = "FRAUD" if codes & fraudCodes else "NO_FRAUD"
-    details = []
-    for signal in signals:
-        detail = signal.get("description", signal["code"])
-        if signal.get("observed") is not None:
-            observed = signal["observed"]
-            detail += f" Valor observado: {', '.join(observed) if isinstance(observed, list) else observed}."
-        if signal.get("baseline") is not None:
-            baseline = signal["baseline"]
-            detail += f" Referencia: {', '.join(baseline) if isinstance(baseline, list) else baseline}."
-        details.append(detail)
+    details = [describeSignal(signal) for signal in signals]
     prefix = "Se recomienda revisión humana. " if decision == "FRAUD" else "No se recomienda abrir un ticket. "
     explanation = prefix + " ".join(details)
     return {"decision": decision, "explanation": explanation, "evidenceCodes": sorted(codes), "modelName": "demo-mock"}
 
 
-def evaluateWithLlm(order, signals):
-    if os.environ.get("DEMO_LLM_MODE") == "mock":
-        return mockDecision(signals)
-
-    apiKey = os.environ.get("AI_GATEWAY_API_KEY", "").strip()
-    if not apiKey:
-        raise GatewayError("Falta AI_GATEWAY_API_KEY")
-
-    modelName = os.environ.get("AI_GATEWAY_MODEL", "openai/gpt-4o-mini")
+def buildGatewayPayload(order, signals, modelName):
     compactOrder = {
         "amount": str(order["amount"]),
         "currency": "EUR",
@@ -54,7 +47,7 @@ def evaluateWithLlm(order, signals):
         "y evidenceCodes (lista de códigos de señales proporcionados). "
         "Usa solo los datos recibidos. Una alerta no bloquea el pedido; una persona decide al final."
     )
-    payload = {
+    return {
         "model": modelName,
         "temperature": 0,
         "response_format": {
@@ -79,6 +72,9 @@ def evaluateWithLlm(order, signals):
             {"role": "user", "content": json.dumps({"order": compactOrder, "signals": signals}, ensure_ascii=False)},
         ],
     }
+
+
+def requestGatewayDecision(payload, apiKey):
     try:
         response = httpx.post(
             "https://ai-gateway.vercel.sh/v1/chat/completions",
@@ -88,10 +84,15 @@ def evaluateWithLlm(order, signals):
         )
         response.raise_for_status()
         content = response.json()["choices"][0]["message"]["content"]
-        result = json.loads(content)
+        return json.loads(content)
     except (httpx.HTTPError, KeyError, IndexError, TypeError, json.JSONDecodeError) as error:
         raise GatewayError(f"El proveedor no devolvió una evaluación válida: {type(error).__name__}") from None
 
+
+
+def validateGatewayDecision(result, signals, modelName):
+    if not isinstance(result, dict):
+        raise GatewayError("El proveedor no devolvió un objeto de evaluación")
     decision = result.get("decision")
     explanation = result.get("explanation")
     evidenceCodes = result.get("evidenceCodes")
@@ -114,3 +115,17 @@ def evaluateWithLlm(order, signals):
         "evidenceCodes": evidenceCodes,
         "modelName": modelName,
     }
+
+
+def evaluateWithLlm(order, signals):
+    if os.environ.get("DEMO_LLM_MODE") == "mock":
+        return mockDecision(signals)
+
+    apiKey = os.environ.get("AI_GATEWAY_API_KEY", "").strip()
+    if not apiKey:
+        raise GatewayError("Falta AI_GATEWAY_API_KEY")
+
+    modelName = os.environ.get("AI_GATEWAY_MODEL", "openai/gpt-4o-mini")
+    payload = buildGatewayPayload(order, signals, modelName)
+    result = requestGatewayDecision(payload, apiKey)
+    return validateGatewayDecision(result, signals, modelName)

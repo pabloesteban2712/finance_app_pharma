@@ -1,6 +1,4 @@
-"""Ticket state transitions and authorization rules."""
-
-from cases import database
+from backend.cases import database
 
 
 class WorkflowError(Exception):
@@ -112,64 +110,79 @@ def referTicket(ticketId, actorId, targetDepartment, question):
     return database.getTicket(ticketId)
 
 
+def requireRespondableTicket(connection, ticketId, actorId, actor):
+    ticket = requireTicket(connection, ticketId)
+    if ticket["status"] != "WAITING_ON_DEPARTMENT":
+        raise WorkflowError("El ticket no espera una respuesta")
+    if actor["role"] != "ADMIN" and (
+        actor["department"] != ticket["currentDepartment"]
+        or ticket["currentAssigneeId"] != actorId
+    ):
+        raise WorkflowError("Solo el agente asignado puede responder", 403)
+    openRequest = database.getOpenRequest(connection, ticketId)
+    if not openRequest:
+        raise WorkflowError("No hay una pregunta pendiente")
+    return ticket, openRequest
+
+
+def saveResponse(connection, ticketId, actorId, requestId, answer):
+    connection.execute(
+        """UPDATE ticket_requests
+           SET answer = %s, answered_by = %s, answered_at = now() WHERE id = %s""",
+        (answer, actorId, requestId),
+    )
+    database.addEvent(
+        connection, ticketId, actorId, "ANSWERED", answer,
+        "WAITING_ON_DEPARTMENT", "WAITING_ON_DEPARTMENT",
+    )
+
+
+def forwardResponse(connection, ticket, actorId, targetDepartment, question):
+    if targetDepartment not in ("CUSTOMER_CARE", "COMPLIANCE"):
+        raise WorkflowError("Departamento de destino no válido", 422)
+    if targetDepartment == ticket["currentDepartment"]:
+        raise WorkflowError("El nuevo departamento debe ser distinto", 422)
+    if not question or not question.strip():
+        raise WorkflowError("Se necesita una pregunta para pasar el ticket", 422)
+    connection.execute(
+        """INSERT INTO ticket_requests
+             (ticket_id, from_department, to_department, question, asked_by)
+           VALUES (%s, %s, %s, %s, %s)""",
+        (ticket["id"], ticket["currentDepartment"], targetDepartment, question, actorId),
+    )
+    connection.execute(
+        """UPDATE tickets SET current_department = %s, current_assignee_id = NULL,
+                  version = version + 1, updated_at = now() WHERE id = %s""",
+        (targetDepartment, ticket["id"]),
+    )
+    database.addEvent(
+        connection, ticket["id"], actorId, "REFERRED", question,
+        "WAITING_ON_DEPARTMENT", "WAITING_ON_DEPARTMENT",
+    )
+
+
+def returnResponse(connection, ticketId, actorId):
+    connection.execute(
+        """UPDATE tickets SET status = 'IN_REVIEW', current_department = 'FRAUD',
+                  current_assignee_id = fraud_owner_id,
+                  version = version + 1, updated_at = now() WHERE id = %s""",
+        (ticketId,),
+    )
+    database.addEvent(
+        connection, ticketId, actorId, "RETURNED", None,
+        "WAITING_ON_DEPARTMENT", "IN_REVIEW",
+    )
+
+
 def respondTicket(ticketId, actorId, answer, targetDepartment=None, question=None):
     with database.connectDb() as connection:
         actor = requireActor(connection, actorId)
-        ticket = requireTicket(connection, ticketId)
-        if ticket["status"] != "WAITING_ON_DEPARTMENT":
-            raise WorkflowError("El ticket no espera una respuesta")
-        if actor["role"] != "ADMIN" and (
-            actor["department"] != ticket["currentDepartment"]
-            or ticket["currentAssigneeId"] != actorId
-        ):
-            raise WorkflowError("Solo el agente asignado puede responder", 403)
-        openRequest = database.getOpenRequest(connection, ticketId)
-        if not openRequest:
-            raise WorkflowError("No hay una pregunta pendiente")
-
-        connection.execute(
-            """UPDATE ticket_requests
-               SET answer = %s, answered_by = %s, answered_at = now() WHERE id = %s""",
-            (answer, actorId, openRequest["id"]),
-        )
-        database.addEvent(
-            connection, ticketId, actorId, "ANSWERED", answer,
-            "WAITING_ON_DEPARTMENT", "WAITING_ON_DEPARTMENT",
-        )
-
+        ticket, openRequest = requireRespondableTicket(connection, ticketId, actorId, actor)
+        saveResponse(connection, ticketId, actorId, openRequest["id"], answer)
         if targetDepartment:
-            if targetDepartment not in ("CUSTOMER_CARE", "COMPLIANCE"):
-                raise WorkflowError("Departamento de destino no válido", 422)
-            if targetDepartment == ticket["currentDepartment"]:
-                raise WorkflowError("El nuevo departamento debe ser distinto", 422)
-            if not question or not question.strip():
-                raise WorkflowError("Se necesita una pregunta para pasar el ticket", 422)
-            connection.execute(
-                """INSERT INTO ticket_requests
-                     (ticket_id, from_department, to_department, question, asked_by)
-                   VALUES (%s, %s, %s, %s, %s)""",
-                (ticketId, ticket["currentDepartment"], targetDepartment, question, actorId),
-            )
-            connection.execute(
-                """UPDATE tickets SET current_department = %s, current_assignee_id = NULL,
-                          version = version + 1, updated_at = now() WHERE id = %s""",
-                (targetDepartment, ticketId),
-            )
-            database.addEvent(
-                connection, ticketId, actorId, "REFERRED", question,
-                "WAITING_ON_DEPARTMENT", "WAITING_ON_DEPARTMENT",
-            )
+            forwardResponse(connection, ticket, actorId, targetDepartment, question)
         else:
-            connection.execute(
-                """UPDATE tickets SET status = 'IN_REVIEW', current_department = 'FRAUD',
-                          current_assignee_id = fraud_owner_id,
-                          version = version + 1, updated_at = now() WHERE id = %s""",
-                (ticketId,),
-            )
-            database.addEvent(
-                connection, ticketId, actorId, "RETURNED", None,
-                "WAITING_ON_DEPARTMENT", "IN_REVIEW",
-            )
+            returnResponse(connection, ticketId, actorId)
     return database.getTicket(ticketId)
 
 

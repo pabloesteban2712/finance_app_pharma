@@ -1,5 +1,3 @@
-"""Transaction intake and fraud screening HTTP API."""
-
 import hashlib
 import json
 import os
@@ -11,9 +9,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from psycopg.errors import UniqueViolation
 
-from screening import database
-from screening.gateway import GatewayError, evaluateWithLlm
-from screening.logic import buildSignals, normalExplanation
+from backend.screening import database
+from backend.screening.gateway import GatewayError, evaluateWithLlm
+from backend.screening.logic import buildSignals, normalExplanation
 
 
 class OrderItem(BaseModel):
@@ -59,12 +57,36 @@ def syncFraudTicket(order):
         return False
 
 
-def screenOrder(transactionId):
+def requireLiveOrder(transactionId):
     order = database.getOrder(transactionId)
     if not order:
         raise HTTPException(status_code=404, detail="Transacción no encontrada")
     if order["source"] != "LIVE":
         raise HTTPException(status_code=409, detail="El historial sintético no se reevalúa")
+    return order
+
+
+def completeRuleEvaluation(transactionId, context):
+    database.completeEvaluation(
+        transactionId, "NO_FRAUD", "RULES", [], normalExplanation(context), None
+    )
+
+
+def completeLlmEvaluation(transactionId, order, signals):
+    try:
+        result = evaluateWithLlm(order, signals)
+    except GatewayError as error:
+        database.markEvaluationRetry(transactionId, signals, str(error))
+        return
+    database.completeEvaluation(
+        transactionId, result["decision"], "LLM", signals,
+        result["explanation"], result["modelName"], result["evidenceCodes"],
+    )
+    syncFraudTicket(database.getOrder(transactionId))
+
+
+def screenOrder(transactionId):
+    order = requireLiveOrder(transactionId)
     if order["evaluationStatus"] == "COMPLETED":
         syncFraudTicket(order)
         return database.getOrder(transactionId)
@@ -73,29 +95,10 @@ def screenOrder(transactionId):
 
     context = database.getContext(order)
     signals = buildSignals(order, context)
-    if not signals:
-        database.completeEvaluation(
-            transactionId, "NO_FRAUD", "RULES", [], normalExplanation(context), None
-        )
-        return database.getOrder(transactionId)
-
-    try:
-        result = evaluateWithLlm(order, signals)
-    except GatewayError as error:
-        database.markEvaluationRetry(transactionId, signals, str(error))
-        return database.getOrder(transactionId)
-
-    database.completeEvaluation(
-        transactionId,
-        result["decision"],
-        "LLM",
-        signals,
-        result["explanation"],
-        result["modelName"],
-        result["evidenceCodes"],
-    )
-    savedOrder = database.getOrder(transactionId)
-    syncFraudTicket(savedOrder)
+    if signals:
+        completeLlmEvaluation(transactionId, order, signals)
+    else:
+        completeRuleEvaluation(transactionId, context)
     return database.getOrder(transactionId)
 
 
