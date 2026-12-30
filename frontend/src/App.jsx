@@ -9,7 +9,7 @@ import LoginPage from './pages/LoginPage.jsx';
 const tabs = [
   ['order', 'Nuevo pedido'],
   ['transactions', 'Transacciones'],
-  ['tickets', 'Tickets'],
+  ['tickets', 'Ticket'],
   ['dashboard', 'Indicadores'],
 ];
 
@@ -153,8 +153,7 @@ export default function App() {
 
         <nav className="tabs" aria-label="Secciones">
           {visibleTabs.map(function renderTab([id, label]) {
-            const tabLabel = id === 'tickets' && actor.role !== 'READER' ? 'Gestionar ticket' : label;
-            return <button key={id} className={activeTab === id ? 'active' : ''} onClick={function selectTab() { setFocusedTransactionId(null); setActiveTab(id); }}>{tabLabel}</button>;
+            return <button key={id} className={activeTab === id ? 'active' : ''} onClick={function selectTab() { setFocusedTransactionId(null); setActiveTab(id); }}>{label}</button>;
           })}
         </nav>
 
