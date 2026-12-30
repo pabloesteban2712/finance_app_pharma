@@ -2,6 +2,15 @@
 
 Primera versión funcional del caso técnico. Un pedido nuevo se compara con 1000 transacciones históricas sintéticas y siempre se envía al agente LLM mediante Vercel AI Gateway. Las señales sirven para construir el contexto de la evaluación, no sustituyen al LLM. Un resultado `FRAUD` abre un ticket; la decisión final de bloquear o liberar siempre la toma una persona.
 
+## Cómo probar la aplicación
+
+Hay dos opciones equivalentes:
+
+1. **Entrar al despliegue público de Vercel**, sin instalar nada: [insud-web.vercel.app](https://insud-web.vercel.app/).
+2. **Levantar una copia local con Docker Compose**, ejecutando `docker compose up --build` y abriendo `http://localhost:5173`.
+
+El despliegue de Vercel es la opción más rápida para revisar la demo. Docker Compose sirve para ejecutar frontend, APIs y PostgreSQL en local, con datos sintéticos propios y sin depender del despliegue público. Las dos opciones ofrecen el mismo recorrido funcional; la copia Docker utiliza el LLM simulado por defecto.
+
 ## Despliegue en Vercel
 
 La demostración está publicada en [insud-web.vercel.app](https://insud-web.vercel.app/). Las APIs están en [insud-screening.vercel.app](https://insud-screening.vercel.app/health) y [insud-cases.vercel.app](https://insud-cases.vercel.app/health). Los tres proyectos de Vercel apuntan a este repositorio. Cada backend es una función FastAPI independiente; ambos usan la misma base PostgreSQL de Neon. La clave de AI Gateway se configura como variable sensible de servidor en `insud-screening`.
