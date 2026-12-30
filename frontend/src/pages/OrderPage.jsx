@@ -16,7 +16,6 @@ export default function OrderPage({ catalog, actor, busy, runAction, openTransac
   const [deviceId, setDeviceId] = useState(`seed-${firstClient?.id}-device-1`);
   const [items, setItems] = useState([{ productId: normalProduct?.id || 0, quantity: 3 }]);
   const [result, setResult] = useState(null);
-  const [scenario, setScenario] = useState('normal');
 
   const availableClients = catalog.clients.filter(function belongsToCompany(client) { return client.companyId === companyId; });
   const amount = items.reduce(function addItem(total, item) {
@@ -45,47 +44,6 @@ export default function OrderPage({ catalog, actor, busy, runAction, openTransac
         return itemIndex === index ? { ...item, ...patch } : item;
       });
     });
-  }
-
-  function getScenarioPreset(nextScenario) {
-    const recentClient = catalog.clients[catalog.clients.length - 1];
-    const preset = {
-      companyId: firstCompany.id,
-      clientId: firstClient.id,
-      countryCode: firstClient.countryCode,
-      deviceId: `seed-${firstClient.id}-device-1`,
-      paymentMethod: 'CARD',
-      channel: 'WEB',
-      items: [{ productId: normalProduct.id, quantity: 3 }],
-    };
-    if (nextScenario === 'country') preset.countryCode = 'GB';
-    if (nextScenario === 'device') preset.deviceId = `unknown-device-${Date.now()}`;
-    if (nextScenario === 'category') {
-      const newProduct = catalog.products.find(function labProduct(product) { return product.category === 'LAB'; });
-      preset.items = [{ productId: newProduct.id, quantity: 1 }];
-    }
-    if (nextScenario === 'recent') {
-      preset.companyId = recentClient.companyId;
-      preset.clientId = recentClient.id;
-      preset.countryCode = recentClient.countryCode;
-      preset.deviceId = `seed-${recentClient.id}-device-1`;
-      preset.paymentMethod = 'BANK_TRANSFER';
-      preset.items = [{ productId: normalProduct.id, quantity: 15 }];
-    }
-    return preset;
-  }
-
-  function applyScenario(nextScenario) {
-    const preset = getScenarioPreset(nextScenario);
-    setScenario(nextScenario);
-    setResult(null);
-    setCompanyId(preset.companyId);
-    setClientId(preset.clientId);
-    setCountryCode(preset.countryCode);
-    setDeviceId(preset.deviceId);
-    setPaymentMethod(preset.paymentMethod);
-    setChannel(preset.channel);
-    setItems(preset.items);
   }
 
   function buildOrder() {
@@ -122,15 +80,7 @@ export default function OrderPage({ catalog, actor, busy, runAction, openTransac
     <div className="twoColumns">
       <section className="panel">
         <div className="sectionHeading"><div><p className="eyebrow">SIMULADOR DE PEDIDOS</p><h2>Crear transacción</h2></div><span className="softBadge">Datos sintéticos</span></div>
-        <p className="muted">Elige un caso preparado y ajusta cualquier campo antes de enviarlo.</p>
-        <div className="scenarioGrid">
-          {[
-            ['normal', 'Habitual'], ['country', 'País nuevo'], ['device', 'Dispositivo nuevo'],
-            ['category', 'Categoría nueva'], ['recent', 'Cliente reciente'],
-          ].map(function renderScenario([id, label]) {
-            return <button type="button" key={id} className={scenario === id ? 'scenario active' : 'scenario'} onClick={function chooseScenario() { applyScenario(id); }}>{label}</button>;
-          })}
-        </div>
+        <p className="muted">Completa los datos del pedido antes de enviarlo.</p>
 
         <form onSubmit={submitOrder}>
           <div className="fieldGrid">

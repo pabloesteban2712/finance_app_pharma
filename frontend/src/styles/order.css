@@ -1,7 +1,3 @@
-.scenarioGrid { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 28px; }
-.scenario { padding: 8px 12px; border: 1px solid #d6e5e9; border-radius: 9px; color: #52717d; background: #fff; font-size: .79rem; font-weight: 700; }
-.scenario.active { border-color: #00a0b5; color: #007f94; background: #e8f7f9; }
-.scenario:hover { border-color: #00a0b5; }
 .fieldGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .itemsHeading { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 28px 0 12px; }
 .itemsHeading h3 { font-size: 1rem; }

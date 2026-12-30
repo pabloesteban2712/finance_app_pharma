@@ -31,11 +31,11 @@ Definir también `CASES_URL=http://127.0.0.1:8001`, `AI_GATEWAY_API_KEY` y el mi
 
 ## Demostración de extremo a extremo
 
-En la pantalla de acceso, entrar como Cliente para simular una compra. El Administrador también puede acceder a «Nuevo pedido». Usar primero «Habitual»: el cliente de Madrid compra 300 EUR con país, dispositivo y producto habituales. No hay señales; se guarda `NO_FRAUD` con fuente `RULES` y no se abre ticket.
+En la pantalla de acceso, entrar como Cliente para simular una compra. El Administrador también puede acceder a «Nuevo pedido». Con los valores iniciales, el cliente de Madrid compra 300 EUR con país, dispositivo y producto habituales. No hay señales; se guarda `NO_FRAUD` con fuente `RULES` y no se abre ticket.
 
-Después usar «País nuevo». Esa señal envía el pedido al LLM. Con `DEMO_LLM_MODE=mock` se obtiene `FRAUD` de forma reproducible. El pedido queda retenido y aparece un ticket. Cada ticket muestra el número de la transacción vinculada y permite abrir su detalle. Cerrar sesión y entrar como Revisor: tomar el ticket, preguntar a Atención al Cliente, tomar la consulta, registrar que el cliente no reconoce el pedido y devolverla. El mismo revisor confirma el fraude. «Indicadores» mostrará el importe bloqueado y el ticket resuelto. Con un LLM real, el resultado dependerá de su respuesta; las señales y la explicación quedan visibles para revisarlo.
+Después, cambiar «País del pedido» de `ES` a `GB` y enviar otro pedido. Esa señal envía el pedido al LLM. Con `DEMO_LLM_MODE=mock` se obtiene `FRAUD` de forma reproducible. El pedido queda retenido y aparece un ticket. Cada ticket muestra el número de la transacción vinculada y permite abrir su detalle. Cerrar sesión y entrar como Revisor: tomar el ticket, preguntar a Atención al Cliente, tomar la consulta, registrar que el cliente no reconoce el pedido y devolverla. El mismo revisor confirma el fraude. «Indicadores» mostrará el importe bloqueado y el ticket resuelto. Con un LLM real, el resultado dependerá de su respuesta; las señales y la explicación quedan visibles para revisarlo.
 
-Otros casos preparados: dispositivo nuevo, categoría nueva y cliente reciente. El formulario es editable. Empresa y cliente se eligen del seed y el backend verifica su relación. El importe se calcula desde los artículos, no desde un campo libre.
+También se pueden probar manualmente un dispositivo nuevo, otra categoría o un cliente reciente. Empresa y cliente se eligen del seed y el backend verifica su relación. El importe se calcula desde los artículos, no desde un campo libre.
 
 ## Arquitectura
 

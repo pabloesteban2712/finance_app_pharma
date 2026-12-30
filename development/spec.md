@@ -155,7 +155,7 @@ El seed genera 10 empresas, 50 clientes, 40 productos y exactamente 1000 transac
 
 Los patrones habituales se calculan con historial anterior al pedido; las alertas nuevas no deben contaminar esa referencia. La señal de ráfaga sí considera intentos recientes en vivo. `industry_categories` define categorías de referencia para cada sector.
 
-El formulario permite editar empresa, cliente, artículos, cantidades, canal, método de pago, país y dispositivo. Prepara estos escenarios para comprobar las decisiones:
+El formulario permite editar empresa, cliente, artículos, cantidades, canal, método de pago, país y dispositivo. Los escenarios siguientes se preparan editando los campos manualmente:
 
 | Escenario | Cambio principal | Comprobación |
 | --- | --- | --- |
