@@ -58,7 +58,7 @@ Seguimos una estructura de trabajo basada en dos roles:
 
 Esta separación permite que una tarea no se considere terminada solo porque compila: también debe pasar una revisión técnica. La configuración de los roles vive en `.codex/`.
 
-El proyecto utiliza **Spec Driven Development**. `development/spec.md` describe el objetivo, el workflow, los roles, los contratos y las decisiones que el agente debe conocer antes de modificar el código. El spec es la fuente de contexto para implementar y revisar sin inventar requisitos.
+El proyecto utiliza **Spec Driven Development**. `.codex/spec.md` describe el objetivo, el workflow, los roles, los contratos y las decisiones que el agente debe conocer antes de modificar el código. El spec es la fuente de contexto para implementar y revisar sin inventar requisitos.
 
 ## Pruebas
 
@@ -86,8 +86,8 @@ frontend/
   src/pages/
   src/components/
   src/styles/
-development/spec.md
-.codex/             # roles de implementación y revisión
+.codex/spec.md      # especificación única del proyecto
+.codex/agents/      # roles de implementación y revisión
 docker-compose.yml
 ```
 

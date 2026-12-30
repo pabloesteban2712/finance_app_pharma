@@ -64,9 +64,9 @@ Mantener explícito el contrato entre frontend y backend: rutas, cuerpos, respue
 
 ## Evaluación y tickets
 
-La evaluación debe guardar el resultado, fuente de la decisión (`RULES` o `LLM`), señales utilizadas, valores observados, explicación, fecha y versión de reglas o prompt. El analista debe poder contrastar las señales con la transacción y su historial. El usuario ha decidido que el evaluador use un LLM cuando una evaluación previa del backend detecte riesgo suficiente o contexto insuficiente. Validar la salida del LLM antes de persistirla; un fallo externo no debe producir una decisión final automática. Documentar el comportamiento cuando falte la clave o falle el proveedor. Guardar la clave solo en una variable de entorno local, nunca en Git.
+La evaluación debe guardar el resultado, fuente de la decisión (`LLM`), señales utilizadas, valores observados, explicación, fecha y versión del prompt. El analista debe poder contrastar las señales con la transacción y su historial. El backend calcula señales antes de llamar al agente, pero el LLM evalúa cada transacción y decide la clasificación. Validar la salida del LLM antes de persistirla; un fallo externo no debe producir una decisión final automática. Documentar el comportamiento cuando falte la clave o falle el proveedor. Guardar la clave solo en una variable de entorno local, nunca en Git.
 
-Cada transacción nueva y válida debe pasar por el evaluador híbrido. El backend calcula señales comprobables. Si aparece **al menos una señal de riesgo**, o faltan datos o historial suficientes para descartar el riesgo, llama al LLM. No se asignan niveles de gravedad a las señales para decidir esa llamada. Solo si todas las comprobaciones aplicables son negativas y el contexto es suficiente se registra `NO_FRAUD` con fuente `RULES` y una explicación de lo comprobado. Las condiciones concretas de cada señal deben estar nombradas, probadas y documentadas; una empresa conocida no es por sí sola motivo para omitir el LLM. Un reintento de la misma entrada no debe generar evaluaciones ni tickets duplicados. Los cambios de ticket y las consultas de paneles no invocan el LLM.
+Cada transacción nueva y válida debe pasar por el agente LLM. El backend calcula señales comprobables y envía al agente el pedido junto con el contexto histórico, aunque no haya señales. El LLM devuelve `FRAUD` o `NO_FRAUD`, una explicación y los códigos de evidencia. No se asignan niveles de gravedad a las señales para decidir la llamada. Las condiciones concretas de cada señal deben estar nombradas, probadas y documentadas; una empresa conocida no es por sí sola motivo para declarar seguro un pedido. Un reintento de la misma entrada no debe generar evaluaciones ni tickets duplicados. Los cambios de ticket y las consultas de paneles no invocan el LLM.
 
 El ticket solo se abre después de un resultado `FRAUD` válido. Si el LLM no devuelve una evaluación válida, el pedido queda retenido y visible para reintento, según la decisión del usuario; no se crea un ticket de fraude ni se supone `NO_FRAUD`.
 
@@ -90,7 +90,7 @@ El implementador trabaja dentro del alcance asignado. El revisor examina sus cam
 
 ## Estructura implementada
 
-Hay dos microservicios FastAPI independientes, una aplicación React y una base PostgreSQL compartida. `screening` recibe pedidos, calcula señales, invoca Vercel AI Gateway cuando corresponde y guarda evaluaciones. `cases` gestiona tickets, permisos, decisiones humanas e indicadores. `screening` llama a `cases` por HTTP para crear un ticket después de una evaluación `FRAUD`. La creación es idempotente por transacción. Si esa llamada falla, la evaluación y la retención permanecen guardadas; existe un reintento explícito de sincronización, pero no un trabajador automático.
+Hay dos microservicios FastAPI independientes, una aplicación React y una base PostgreSQL compartida. `screening` recibe pedidos, calcula señales, invoca Vercel AI Gateway para cada transacción y guarda evaluaciones. `cases` gestiona tickets, permisos, decisiones humanas e indicadores. `screening` llama a `cases` por HTTP para crear un ticket después de una evaluación `FRAUD`. La creación es idempotente por transacción. Si esa llamada falla, la evaluación y la retención permanecen guardadas; existe un reintento explícito de sincronización, pero no un trabajador automático.
 
 El `main.py` de la raíz es la entrada de Vercel: la variable `INSUD_SERVICE` selecciona qué aplicación FastAPI arranca en cada proyecto. No actúa como gateway entre servicios. Para desarrollo local, cada servicio se inicia por separado desde la raíz del repositorio.
 
@@ -117,7 +117,7 @@ En Vercel hay tres proyectos del mismo repositorio: `insud-web`, `insud-screenin
 
 1. El formulario envía una transacción desde WEB, MOBILE, POS o API con empresa, cliente y productos existentes. El backend comprueba que el cliente pertenece a la empresa y calcula el importe desde los artículos; una entrada inválida se rechaza.
 2. El pedido válido se guarda con evaluación `PENDING`. El backend compara país, dispositivo, importe, categorías, frecuencia y perfil del cliente con el historial anterior al pedido. Un país o empresa conocidos por sí solos no bastan para declarar seguro un pedido.
-3. Sin señales y con contexto suficiente, registra `NO_FRAUD` con fuente `RULES` y explicación. Una sola señal o contexto insuficiente envía el caso al LLM.
+3. El backend calcula las señales y envía cada pedido al LLM, incluso cuando no hay señales. El agente decide `FRAUD` o `NO_FRAUD` y explica la decisión.
 4. El backend valida que la salida del LLM contenga `FRAUD` o `NO_FRAUD`, una explicación y códigos de señales existentes. Un `NO_FRAUD` sigue el flujo ordinario sin ticket.
 5. Un `FRAUD` retiene el pedido como `HELD_FOR_REVIEW` y abre un ticket `OPEN`. La alerta no es un bloqueo definitivo.
 6. Si falta la clave, falla la llamada o la respuesta no es válida, el pedido queda retenido con evaluación `PENDING_RETRY`; se muestra para reintento y no se abre ticket de fraude.
@@ -181,4 +181,4 @@ Las pruebas automáticas deben comprobar seed e idempotencia, relación cliente 
 - No hay reintento automático de `screening` hacia `cases`; el reintento explícito mantiene retenido el pedido mientras no se sincronice.
 - La pantalla de acceso selecciona perfiles de demostración, sin autenticar personas. Para producción harían falta autenticación y sesiones verificadas por el servidor, además de observabilidad y controles operativos.
 - Los datos sintéticos no calibran umbrales ni permiten medir tasas reales de falsos negativos.
-- La política híbrida pasa cada pedido nuevo por el evaluador, pero solo llama al LLM cuando aparece una señal o falta contexto. Esta interpretación y su posible riesgo de falsos negativos deben explicarse en la defensa.
+- La política actual pasa cada pedido nuevo por el agente LLM. Las señales y el historial aportan contexto, pero no sustituyen la clasificación del agente. Esta decisión aumenta el coste de evaluación, pero evita descartar automáticamente un pedido por una regla demasiado simple.
