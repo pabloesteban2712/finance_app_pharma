@@ -111,20 +111,6 @@ export default function OrderPage({ catalog, actor, busy, runAction, openTransac
     } catch { return; }
   }
 
-  async function createBurst() {
-    try {
-      const saved = await runAction(async function saveBurst() {
-        let lastOrder = null;
-        for (let index = 0; index < 3; index += 1) {
-          lastOrder = await api.createTransaction(buildOrder(), actor.id);
-        }
-        return lastOrder;
-      });
-      setResult(saved);
-      setScenario('burst');
-    } catch { return; }
-  }
-
   async function retryEvaluation() {
     try {
       const updated = await runAction(function runRetry() { return api.retryTransaction(result.id, actor.id); });
@@ -189,7 +175,6 @@ export default function OrderPage({ catalog, actor, busy, runAction, openTransac
           <div className="orderTotal"><span>Total del pedido</span><strong>{formatMoney(amount)}</strong></div>
           <div className="formActions">
             <button type="submit" className="primaryButton" disabled={busy || !clientId}>Evaluar pedido</button>
-            <button type="button" className="secondaryButton" disabled={busy} onClick={createBurst}>Crear ráfaga de 3 pedidos</button>
           </div>
         </form>
       </section>

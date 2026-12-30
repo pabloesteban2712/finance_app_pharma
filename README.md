@@ -35,7 +35,7 @@ Seleccionar «Cliente» y abrir «Nuevo pedido» para simular una compra. El Adm
 
 Después usar «País nuevo». Esa señal envía el pedido al LLM. Con `DEMO_LLM_MODE=mock` se obtiene `FRAUD` de forma reproducible. El pedido queda retenido y aparece un ticket. Cambiar al rol Revisor: tomar el ticket, preguntar a Atención al Cliente, tomar la consulta, registrar que el cliente no reconoce el pedido y devolverla. El mismo revisor confirma el fraude. «Indicadores» mostrará el importe bloqueado y el ticket resuelto. Con un LLM real, el resultado dependerá de su respuesta; las señales y la explicación quedan visibles para revisarlo.
 
-Otros casos preparados: dispositivo nuevo, categoría nueva, cliente reciente y una ráfaga de tres pedidos. El formulario es editable. Empresa y cliente se eligen del seed y el backend verifica su relación. El importe se calcula desde los artículos, no desde un campo libre.
+Otros casos preparados: dispositivo nuevo, categoría nueva y cliente reciente. El formulario es editable. Empresa y cliente se eligen del seed y el backend verifica su relación. El importe se calcula desde los artículos, no desde un campo libre.
 
 ## Arquitectura
 
